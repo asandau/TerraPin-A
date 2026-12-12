@@ -432,6 +432,9 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
             distance: distanceToPin(pin, _origin),
             selected: pin.id == _selectedId,
             onTap: () => _openPin(pin),
+            onNavigate: pin.needsLocation
+                ? null
+                : () => _openMaps(navigateUri(pin, 'walking')),
           );
         },
       );
@@ -495,12 +498,14 @@ class _PinCard extends StatelessWidget {
     required this.distance,
     required this.selected,
     required this.onTap,
+    required this.onNavigate,
   });
 
   final Pin pin;
   final double? distance;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onNavigate;
 
   @override
   Widget build(BuildContext context) {
@@ -560,6 +565,15 @@ class _PinCard extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [for (final tag in pin.tags) _TagPill(tag.name)],
+                ),
+              ],
+              if (onNavigate != null) ...[
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  key: Key('navigate-${pin.id}'),
+                  onPressed: onNavigate,
+                  icon: const Icon(Icons.navigation),
+                  label: const Text('Navigate'),
                 ),
               ],
             ],

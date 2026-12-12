@@ -28,6 +28,8 @@ void main() {
 
     expect(find.text('Cafe'), findsOneWidget);
     expect(find.text('Park'), findsOneWidget);
+    expect(find.byKey(const Key('navigate-cafe')), findsOneWidget);
+    expect(find.byKey(const Key('navigate-park')), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('search')), 'window');
     await tester.testTextInput.receiveAction(TextInputAction.search);
