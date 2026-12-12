@@ -5,9 +5,16 @@ enum ShareBridge {
   static let channelName = "terrapin/share"
   static var pending: [String: String]?
   static var channel: FlutterMethodChannel?
+  private static var lastRaw = ""
+  private static var lastAcceptedAt = Date.distantPast
 
   static func accept(_ url: URL) {
     guard url.scheme == "terrapin", url.host == "share" else { return }
+    let raw = url.absoluteString
+    let now = Date()
+    if raw == lastRaw, now.timeIntervalSince(lastAcceptedAt) < 1 { return }
+    lastRaw = raw
+    lastAcceptedAt = now
     let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
     let payload = [
       "title": items?.first(where: { $0.name == "title" })?.value ?? "",
@@ -26,6 +33,15 @@ enum ShareBridge {
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  override func application(
+    _ app: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    ShareBridge.accept(url)
+    return super.application(app, open: url, options: options)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
