@@ -30,15 +30,13 @@ Android: an installed PWA can register as a share target and show up in the Goog
 
 The app must be added to the home screen first. Chrome on Android is the reliable client.
 
-iPhone: Safari does not let a PWA receive shares (WebKit bug 194593). Every iOS browser uses WebKit, so Chrome on iPhone does not change this. Sharing out of the app works. Sharing into it does not.
+iPhone: Safari does not let a PWA receive shares (WebKit bug 194593). Every iOS browser uses WebKit, so Chrome on iPhone does not change this. A native share extension is what appears in the iPhone share sheet. The extension receives the Maps link and opens TerraPin's save screen. The pin is stored by the same backend as Android.
 
 Ship from the start:
 
-- Android: Share straight into the installed PWA.
-- Everywhere, including iPhone: a Paste link field on the save screen. Same parser.
-- Optional: an iOS Shortcut that receives a Maps URL and opens `https://your.app/share?url=…`
-
-A native iOS share extension is the only way to appear in the iPhone share sheet. Leave that until the save-and-search loop is worth a native shell.
+- Android: share straight into the installed PWA.
+- iPhone: share into a share extension that opens the same save screen.
+- Everywhere: a Paste link field on the save screen. Same parser.
 
 ## What to store
 
@@ -47,12 +45,13 @@ One row per pin, owned by the user:
 - name
 - latitude, longitude
 - original Maps URL
+- one list or sublist
 - tags
 - note
 - personal rating
 - saved at
 
-List membership from a later Takeout import can be stored as tags. The map, search, and filters read this table only.
+A list has a name, an emoji, and an optional parent. The parent is a top-level list, so nesting stops at sublists. The map, search, and filters read the pin table. The pin's marker is the emoji of its sublist, or of its list when it sits directly on one.
 
 ## Search
 
@@ -60,7 +59,7 @@ Postgres with PostGIS. Distance is `ST_DWithin` from the user's location. Tags a
 
 ## Map
 
-MapLibre GL JS for the map of your own pins. Tiles from OpenFreeMap, a Protomaps file, or MapTiler. Do not draw Google Places content on this map. Google's terms allow that content on a Google map or with no map, and forbid it on a non-Google map. Accounts billed in the EEA use a different text. The core loop does not need the Places API, so this stays simple.
+MapLibre GL JS for the map of your own pins. Each pin draws the emoji of its sublist, or of its list. A place with no list uses a plain pin. Tiles from OpenFreeMap, a Protomaps file, or MapTiler. Do not draw Google Places content on this map. Google's terms allow that content on a Google map or with no map, and forbid it on a non-Google map. Accounts billed in the EEA use a different text. The core loop does not need the Places API, so this stays simple.
 
 Geocoding, when a link has no coordinates, uses Photon or Nominatim. The public Nominatim server is for light use only (about one request per second, a real User-Agent, and cached results).
 
@@ -82,11 +81,11 @@ There is no API to read a Google account's saved lists. The user exports with Go
 
 | Takeout item | What you get |
 | --- | --- |
-| Saved | One CSV per list: title, note, Maps URL. No coordinates. The file name is the list, so it becomes a tag. |
+| Saved | One CSV per list: title, note, Maps URL. No coordinates. The file name becomes a TerraPin list. |
 | Maps (your places) | `Saved Places.json`, GeoJSON, mostly starred places, usually with coordinates. Drop points at `[0, 0]` into the "needs a location" queue. |
 | My Maps | KML/KMZ with real coordinates. Separate from Saved lists. |
 
-Geocode CSV rows that have no coordinates and show uncertain matches, especially chain names. Match a later import on the Maps URL so notes added in TerraPin are kept. This is a one-time import, not a live sync.
+Geocode CSV rows that have no coordinates and show uncertain matches, especially chain names. Match a later import on the Maps URL so notes, ratings, tags, and the chosen list stay as they are in TerraPin. This is a one-time import, not a live sync.
 
 ## Out of scope for the first version
 
