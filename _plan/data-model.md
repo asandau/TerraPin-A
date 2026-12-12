@@ -42,7 +42,7 @@ A second import of the same URL or the same place must not duplicate an active p
 
 `google_place_id` may be stored indefinitely. Cached Places API content (hours, ratings, reviews, and the other fields that arrive from that API) has a refresh limit. `enriched_at` records the last successful refresh so a later job can tell what is stale. `provider_metadata` is the cached payload, not a second source of truth.
 
-The capture path still does not scrape a Maps HTML page for ratings, hours, or reviews. Share and paste only read the URL. The enrichment columns stay empty until a Places API refresh fills them.
+The capture path still does not scrape a Maps HTML page for ratings, hours, or reviews. Share and paste read the URL. A place id already in that URL is kept. When the URL has none, WP-11 in [plan.md](plan.md) looks it up and stores it on `google_place_id`. Hours, ratings, website, phone, and `provider_metadata` stay empty until a later Places API refresh. The time of the id check is `provider_metadata.place_id_checked_at`.
 
 ### What the product still requires
 
@@ -334,7 +334,7 @@ From [plan.md](plan.md), [basic-idea.md](basic-idea.md), and [technical-approach
 
 - **Display name.** Signup in the app collects only an email. `display_name` is nullable until a profile screen exists. The personal tenant's name uses the email until then.
 - **System lists.** `is_system` is in the schema. Whether signup creates a default list, and whether that list can be renamed, is not decided.
-- **Share links with no place id and no CID.** Two people saving the same café from two different short links can create two canonical `places` rows. Matching on `google_place_id` or `google_cid` is specified. Matching on name plus coordinates is not.
+- **Share links with no place id and no CID.** WP-11 in [plan.md](plan.md) resolves these. The parser reads a place id or a CID from the URL when it is there. Otherwise Text Search (New), field mask `places.id`, fills `google_place_id` for a public place. A private spot stays without one. Matching on name plus coordinates, without that API call, is still not a rule.
 - **Price level.** The column exists. The allowed range is whatever the provider sends. No check constraint yet.
 - **Team pins.** Each member has their own pin, so notes and ratings do not collide. A team list can contain another member's pin only when both are in that tenant. Whether an editor may add someone else's pin is a product rule, not a further table.
 - **Sublist visibility.** A sublist has its own `visibility`. The write path should copy the parent's visibility when the sublist is created. Changing the parent later does not automatically rewrite children.

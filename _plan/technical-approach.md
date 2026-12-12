@@ -16,6 +16,8 @@ A place link looks like:
 
 Keep the name, the latitude and longitude, and the original link. Prefer the `!3d` / `!4d` pair over the `@` view center. A dropped pin, a business, and a pasted desktop link go through the same parser. If a link has a name but no coordinates, save it as "needs a location" and let the user drop the pin. Do not scrape the Maps page for ratings, hours, or reviews.
 
+When the URL already contains a place id (`query_place_id`, `place_id`, or a `ChIJ…` value in `data=`), keep it. A CID in the URL is not a place id. If the URL has no place id and the place is public, the server calls Places API Text Search (New) with field mask `places.id` only, biased to the parsed coordinates when they exist. The id is stored once on the shared place. The API key stays on the server. The steps, the request, and the refresh after 12 months are WP-11 in [plan.md](plan.md). Hours, ratings, and reviews stay out of that call.
+
 ## Share targets
 
 Android: an installed PWA can register as a share target and show up in the Google Maps share sheet. A browser tab will not. Manifest:
@@ -59,7 +61,7 @@ Postgres with PostGIS. Distance is `ST_DWithin` from the user's location. Tags a
 
 ## Map
 
-MapLibre GL JS for the map of your own pins. Each pin draws the emoji of its sublist, or of its list. A place with no list uses a plain pin. Tiles from OpenFreeMap, a Protomaps file, or MapTiler. Do not draw Google Places content on this map. Google's terms allow that content on a Google map or with no map, and forbid it on a non-Google map. Accounts billed in the EEA use a different text. The core loop does not need the Places API, so this stays simple.
+MapLibre GL JS for the map of your own pins. Each pin draws the emoji of its sublist, or of its list. A place with no list uses a plain pin. Tiles from OpenFreeMap, a Protomaps file, or MapTiler. Do not draw Google Places content on this map. Google's terms allow that content on a Google map or with no map, and forbid it on a non-Google map. Accounts billed in the EEA use a different text. The map does not call the Places API. The only Places call in the first version is the place-id lookup in WP-11.
 
 Geocoding, when a link has no coordinates, uses Photon or Nominatim. The public Nominatim server is for light use only (about one request per second, a real User-Agent, and cached results).
 

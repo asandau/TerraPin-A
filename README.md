@@ -7,3 +7,10 @@ A personal place organizer. Share a place from Google Maps, tag it, and find it 
 - [Technical approach](_plan/technical-approach.md)
 - [Data model](_plan/data-model.md)
 - [Work packages](_plan/work-packages.md)
+
+## Demo login
+
+`supabase/seed.sql` loads five Chiang Mai places, with lists and tags, onto a demo account. Log in with:
+
+- email `seed@terrapin.app`
+- password `seed-password-123`

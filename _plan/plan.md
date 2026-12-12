@@ -38,7 +38,8 @@ Then, at the same time
 
 Person A                         Person B
 WP-1   parse                     WP-9   lists, sublists, tags
-WP-3   save screen, own pin map  WP-2   search
+WP-11  resolve Google place id   WP-2   search
+WP-3   save screen, own pin map
 WP-6   /share                    WP-4   collection map, emoji pins
 WP-10  iPhone share extension    WP-5   Navigate
 WP-7   geocode                   WP-6   manifest
@@ -263,8 +264,74 @@ Implement O2's parse rules. The parser reads the URL only. It does not scrape th
 - **1.6** Accept a place URL, a dropped pin, and a `?q=lat,lng` link through this same parser.
 - **1.7** Name and no coordinates → `needsLocation`. Share title is the name when the path has none.
 - **1.8** Refuse a non-Maps link and a redirect off the allowlist.
+- **1.9** From the same URL, read a Google place id when it is already there: a `query_place_id` or `place_id` parameter, or a `ChIJ…` value in the `data=` blob. A CID (`0x…:0x…`) is `googleCid`, not a place id. No Places API call in this task.
 
-**Done when:** the O2 URL fixtures pass without a browser.
+**Done when:** the O2 URL fixtures pass without a browser. Add fixtures for a URL that already contains a place id, and one that contains only a CID.
+
+## WP-11 — Resolve a Google place id
+
+**Person A. M. After WP-1. Before the save in WP-3 writes a `places` row.**
+
+A shared café must be one `places` row. The id that makes that true is `places.google_place_id`. The phone never calls Google. One server function does, and the API key stays in a server secret. Reference: [Find place IDs from code](https://developers.google.com/maps/documentation/places/web-service/place-id#find-id-programmatically).
+
+The Maps Experience agent tools (`resolve_names`, `resolve_maps_urls`) are not this path. Those are for an assistant. A save uses Text Search.
+
+### When to call
+
+Run this only when task 1.9 did not find a place id, and the draft is a public place (a named business or address from a Maps link). Skip it when the person is saving a private spot, such as a dropped pin or a friend's house. Those rows keep `google_place_id` empty and `owner_tenant_id` set.
+
+### The request
+
+Text Search (New). The field mask on the first call is only the id, which is the Places API Text Search Essentials (IDs Only) SKU. Do not add name, address, hours, or rating to this mask.
+
+```text
+POST https://places.googleapis.com/v1/places:searchText
+Content-Type: application/json
+X-Goog-Api-Key: <server secret>
+X-Goog-FieldMask: places.id
+```
+
+```json
+{
+  "textQuery": "Cafe Name",
+  "locationBias": {
+    "circle": {
+      "center": { "latitude": 52.52, "longitude": 13.405 },
+      "radius": 200.0
+    }
+  }
+}
+```
+
+`textQuery` is the name from the parser. Include `locationBias` only when the parser has coordinates. The radius is 200 meters. Omit the bias when the link has a name and no point. The response id is `places[].id`, a value such as `ChIJ…`.
+
+### What the save screen does with the response
+
+- Exactly one id, and the request included the 200 meter bias: store it as `google_place_id`. The bias is the proximity check. An id-only response has no coordinates of its own.
+- No id: save the place with `google_place_id` empty.
+- More than one id: call Text Search again with `X-Goog-FieldMask: places.id,places.displayName,places.location`. That call is not the IDs Only SKU. The save screen lists those candidates and the person picks one. Store only the id they pick.
+- An existing `places` row with that `google_place_id` is reused. The new pin points at it. Notes, rating, tags, and lists already on a pin are left alone.
+
+### Refresh
+
+Place ids can change. An id whose check is older than 12 months is refreshed with Place Details, id field only. That is the id-refresh SKU, not a details charge.
+
+```text
+GET https://places.googleapis.com/v1/places/PLACE_ID?fields=id
+X-Goog-Api-Key: <server secret>
+```
+
+Write the check time to `provider_metadata.place_id_checked_at`. A new id replaces `google_place_id`. `NOT_FOUND` means the id is obsolete: run Text Search again from the stored name and coordinates. `INVALID_REQUEST` means the stored value is damaged: keep it and do not substitute a guess.
+
+### Tasks
+
+- **11.1** A server function the save screen calls with the parser draft. The Google API key is a server secret.
+- **11.2** Use the place id from task 1.9 when it exists, and do not call Text Search.
+- **11.3** Otherwise send the Text Search request above. Persist one id, or return several candidates for the save screen.
+- **11.4** On save, insert or reuse the `places` row by `google_place_id`. Leave the column empty when there is no id or the place is private.
+- **11.5** A refresh job for ids whose `place_id_checked_at` is older than 12 months, using the Place Details request above.
+
+**Done when:** two different Maps links for the same café produce one `places` row, and a private pin stores no Google place id.
 
 ## WP-2 — Search
 
