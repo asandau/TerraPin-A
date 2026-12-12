@@ -14,3 +14,6 @@ A personal place organizer. Share a place from Google Maps, tag it, and find it 
 
 - email `seed@terrapin.app`
 - password `seed-password-123`
+
+## Google Unique ID
+[place-id#find-id-programmatically](https://developers.google.com/maps/documentation/places/web-service/place-id#find-id-programmatically)
