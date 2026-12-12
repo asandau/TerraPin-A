@@ -3,17 +3,17 @@
 -- Coordinates are the !3d / !4d pair from each link. The 0x…:0x… value is the
 -- Google CID, not a place id, so google_place_id stays empty.
 --
--- Attaches pins, lists, and tags to the earliest owner membership.
--- If the project has no owner yet, this creates a demo account first.
--- Signup trigger handle_new_user() then creates the public user, the personal
--- tenant, and the owner membership.
+-- Attaches pins, lists, and tags to the demo account below.
+-- Signup trigger handle_new_user() creates the public user, the personal
+-- tenant, and the owner membership when that account is inserted.
 --
--- Demo login, once the app uses Supabase Auth:
+-- Demo login:
 --   email    seed@terrapin.app
 --   password seed-password-123
 --
--- Safe to run again. Places match on google_cid, pins match on the original
--- short link, lists match on name, tags match on slug.
+-- Safe to run again. The demo password is reset on every run. Places match
+-- on google_cid, pins match on the original short link, lists match on name,
+-- tags match on slug.
 --
 -- Run in the Supabase SQL editor, or with the service role:
 --   supabase db query --linked -f supabase/seed.sql
@@ -59,11 +59,19 @@ select
   '',
   ''
 where not exists (
-  select 1 from public.tenant_memberships where role = 'owner'
+  select 1 from auth.users where id = '8f0a1c2e-7b34-4d5e-9a10-6c2b8e4f1a77'
 )
 and not exists (
   select 1 from auth.users where email = 'seed@terrapin.app'
 );
+
+update auth.users
+set
+  encrypted_password = extensions.crypt('seed-password-123', extensions.gen_salt('bf')),
+  email_confirmed_at = coalesce(email_confirmed_at, now()),
+  raw_app_meta_data = '{"provider":"email","providers":["email"]}'::jsonb,
+  updated_at = now()
+where email = 'seed@terrapin.app';
 
 insert into auth.identities (
   provider_id,
@@ -95,9 +103,8 @@ and not exists (
 insert into seed_who (user_id, tenant_id)
 select m.user_id, m.tenant_id
 from public.tenant_memberships m
-join public.tenants t on t.id = m.tenant_id
-where m.role = 'owner'
-order by t.created_at
+where m.user_id = '8f0a1c2e-7b34-4d5e-9a10-6c2b8e4f1a77'
+  and m.role = 'owner'
 limit 1;
 
 do $$
