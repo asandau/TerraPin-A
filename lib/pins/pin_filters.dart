@@ -13,6 +13,7 @@ class PinFilter {
     this.visitStatus,
     this.needsLocationOnly = false,
     this.includeArchived = false,
+    this.listId,
   });
 
   final String query;
@@ -23,6 +24,7 @@ class PinFilter {
   final String? visitStatus;
   final bool needsLocationOnly;
   final bool includeArchived;
+  final String? listId;
 
   int get activeCount {
     var count = 0;
@@ -33,6 +35,7 @@ class PinFilter {
     if (visitStatus != null) count++;
     if (needsLocationOnly) count++;
     if (includeArchived) count++;
+    if (listId != null) count++;
     return count;
   }
 
@@ -48,6 +51,8 @@ class PinFilter {
     bool clearVisit = false,
     bool? needsLocationOnly,
     bool? includeArchived,
+    String? listId,
+    bool clearList = false,
   }) {
     return PinFilter(
       query: query ?? this.query,
@@ -58,6 +63,7 @@ class PinFilter {
       visitStatus: clearVisit ? null : (visitStatus ?? this.visitStatus),
       needsLocationOnly: needsLocationOnly ?? this.needsLocationOnly,
       includeArchived: includeArchived ?? this.includeArchived,
+      listId: clearList ? null : (listId ?? this.listId),
     );
   }
 }
@@ -93,7 +99,12 @@ String minRatingLabel(double? rating) {
 }
 
 /// Newest first, or nearest first while a distance filter is on.
-List<Pin> applyPinFilter(List<Pin> pins, PinFilter filter, {GeoPoint? origin}) {
+List<Pin> applyPinFilter(
+  List<Pin> pins,
+  PinFilter filter, {
+  GeoPoint? origin,
+  List<PinList> lists = const [],
+}) {
   final query = filter.query.trim().toLowerCase();
   final noteQuery = filter.noteQuery.trim().toLowerCase();
   final matched = <Pin>[];
@@ -110,6 +121,9 @@ List<Pin> applyPinFilter(List<Pin> pins, PinFilter filter, {GeoPoint? origin}) {
     }
     if (filter.tagIds.isNotEmpty &&
         !filter.tagIds.every((id) => pin.tags.any((tag) => tag.id == id))) {
+      continue;
+    }
+    if (filter.listId != null && !_onList(pin, filter.listId!, lists)) {
       continue;
     }
     if (query.isNotEmpty && !_matchesQuery(pin, query)) continue;
@@ -169,6 +183,17 @@ double distanceMeters(GeoPoint from, GeoPoint to) {
       math.pow(math.sin(dPhi / 2), 2) +
       math.cos(phi1) * math.cos(phi2) * math.pow(math.sin(dLng / 2), 2);
   return 2 * earth * math.asin(math.sqrt(a.toDouble()));
+}
+
+bool _onList(Pin pin, String listId, List<PinList> lists) {
+  final selected = lists.where((list) => list.id == listId);
+  final ids = <String>{listId};
+  if (selected.isEmpty || !selected.first.isSublist) {
+    for (final list in lists) {
+      if (list.parentId == listId) ids.add(list.id);
+    }
+  }
+  return pin.lists.any((list) => ids.contains(list.id));
 }
 
 bool _matchesQuery(Pin pin, String query) {

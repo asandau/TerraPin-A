@@ -9,6 +9,7 @@ Future<PinFilter?> showPinFilters({
   required BuildContext context,
   required PinFilter current,
   required List<PinTag> tags,
+  required List<PinList> lists,
 }) {
   final ios = cupertinoPlatform(context);
   return showModalBottomSheet<PinFilter>(
@@ -17,16 +18,21 @@ Future<PinFilter?> showPinFilters({
     showDragHandle: true,
     backgroundColor: ios ? const Color(0xFFFFFFFF) : null,
     builder: (context) {
-      return _FilterSheet(current: current, tags: tags);
+      return _FilterSheet(current: current, tags: tags, lists: lists);
     },
   );
 }
 
 class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({required this.current, required this.tags});
+  const _FilterSheet({
+    required this.current,
+    required this.tags,
+    required this.lists,
+  });
 
   final PinFilter current;
   final List<PinTag> tags;
+  final List<PinList> lists;
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -187,6 +193,13 @@ class _FilterSheetState extends State<_FilterSheet> {
                           _filter = _filter.copyWith(includeArchived: value);
                         }),
                       ),
+                      const SizedBox(height: 22),
+                      _SectionLabel(
+                        title: 'Lists',
+                        detail: _filter.listId == null ? 'Any list' : '1 list',
+                      ),
+                      const SizedBox(height: 8),
+                      _listChoices(),
                     ],
                   ),
                 ),
@@ -227,6 +240,51 @@ class _FilterSheetState extends State<_FilterSheet> {
           ),
         );
       },
+    );
+  }
+
+  Widget _listChoices() {
+    final lists = widget.lists.where((list) => list.archivedAt == null).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    if (lists.isEmpty) {
+      return Text(
+        'Lists you create show up here.',
+        style: Theme.of(context).textTheme.bodyMedium,
+      );
+    }
+    final parents = lists.where((list) => !list.isSublist);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final list in parents) ...[
+          FilterChip(
+            label: Text('${list.icon}  ${list.name}'),
+            showCheckmark: false,
+            selected: _filter.listId == list.id,
+            onSelected: (selected) {
+              setState(() {
+                _filter = selected
+                    ? _filter.copyWith(listId: list.id)
+                    : _filter.copyWith(clearList: true);
+              });
+            },
+          ),
+          for (final sub in lists.where((item) => item.parentId == list.id))
+            FilterChip(
+              label: Text('${sub.icon}  ${sub.name}'),
+              showCheckmark: false,
+              selected: _filter.listId == sub.id,
+              onSelected: (selected) {
+                setState(() {
+                  _filter = selected
+                      ? _filter.copyWith(listId: sub.id)
+                      : _filter.copyWith(clearList: true);
+                });
+              },
+            ),
+        ],
+      ],
     );
   }
 }

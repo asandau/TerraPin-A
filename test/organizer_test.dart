@@ -203,6 +203,30 @@ class _MemoryPins implements PinDirectory {
   Future<void> save(PinUpdate update) async {
     saved = update;
   }
+
+  @override
+  Future<String> saveShared(SharedDraft draft) async => 'saved';
+
+  @override
+  Future<void> createList(NewList list) async {}
+
+  @override
+  Future<void> updateList({
+    required String id,
+    required String name,
+    required String icon,
+  }) async {}
+
+  @override
+  Future<void> deleteList(String id) async {}
+
+  @override
+  Future<void> renameTag({required String id, required String name}) async {}
+
+  @override
+  Future<TakeoutImportResult> importTakeout(List<TakeoutPlace> rows) async {
+    return const TakeoutImportResult(imported: 0, kept: 0);
+  }
 }
 
 Pin _sample(String id, String name, String notes) {

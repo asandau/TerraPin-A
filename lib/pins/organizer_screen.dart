@@ -16,10 +16,15 @@ import 'package:terrapin/pins/grok_filter.dart';
 import 'package:terrapin/pins/filter_sheet.dart';
 import 'package:terrapin/pins/maps_links.dart';
 import 'package:terrapin/pins/pin_directory.dart';
+import 'package:terrapin/pins/geocoder.dart';
+import 'package:terrapin/pins/library_screen.dart';
 import 'package:terrapin/pins/pin_edit_screen.dart';
 import 'package:terrapin/pins/pin_filters.dart';
 import 'package:terrapin/pins/pin_map.dart';
 import 'package:terrapin/pins/pin_models.dart';
+import 'package:terrapin/pins/place_id_lookup.dart';
+import 'package:terrapin/pins/save_place_screen.dart';
+import 'package:terrapin/pins/share_intake.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 enum OrganizerView { map, list }
@@ -31,12 +36,18 @@ class OrganizerScreen extends StatefulWidget {
     required this.directory,
     this.questions,
     this.initialView = OrganizerView.map,
+    this.shares,
+    this.placeIds = const SkippingPlaceIdLookup(),
+    this.geocoder = const DisabledGeocoder(),
   });
 
   final AuthStore auth;
   final PinDirectory directory;
   final QuestionInterpreter? questions;
   final OrganizerView initialView;
+  final ShareIntake? shares;
+  final PlaceIdLookup placeIds;
+  final Geocoder geocoder;
 
   @override
   State<OrganizerScreen> createState() => _OrganizerScreenState();
@@ -54,16 +65,31 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
   late OrganizerView _view = widget.initialView;
   final _search = TextEditingController();
 
+  SharePayload? _queuedShare;
+
   @override
   void initState() {
     super.initState();
+    widget.shares?.addListener(_onShare);
     _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onShare());
   }
 
   @override
   void dispose() {
+    widget.shares?.removeListener(_onShare);
     _search.dispose();
     super.dispose();
+  }
+
+  void _onShare() {
+    final payload = widget.shares?.take();
+    if (payload == null || payload.isEmpty) return;
+    if (_library == null) {
+      _queuedShare = payload;
+      return;
+    }
+    _openSave(payload);
   }
 
   Future<void> _load() async {
@@ -78,6 +104,11 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
         _library = library;
         _loading = false;
       });
+      final queued = _queuedShare;
+      if (queued != null) {
+        _queuedShare = null;
+        _openSave(queued);
+      }
     } on PinDirectoryException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -96,7 +127,12 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
   List<Pin> get _visible {
     final library = _library;
     if (library == null) return const [];
-    return applyPinFilter(library.pins, _filter, origin: _origin);
+    return applyPinFilter(
+      library.pins,
+      _filter,
+      origin: _origin,
+      lists: library.lists,
+    );
   }
 
   QuestionInterpreter get _questions =>
@@ -179,6 +215,7 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
       context: context,
       current: _filter,
       tags: library.tags,
+      lists: library.lists,
     );
     if (next == null || !mounted) return;
     if (next.radiusMeters != null &&
@@ -228,6 +265,44 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<void> _openSave([SharePayload? payload]) async {
+    final library = _library;
+    if (library == null) return;
+    final pinId = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (context) => SavePlaceScreen(
+          library: library,
+          directory: widget.directory,
+          placeIds: widget.placeIds,
+          geocoder: widget.geocoder,
+          initialUrl: payload?.url ?? '',
+          initialText: payload?.text ?? '',
+          initialTitle: payload?.title ?? '',
+        ),
+      ),
+    );
+    if (pinId == null || !mounted) return;
+    await _load();
+    final saved = _library?.pins.where((pin) => pin.id == pinId);
+    if (saved == null || saved.isEmpty || !mounted) return;
+    setState(() => _selectedId = pinId);
+    await _openPin(saved.first);
+  }
+
+  Future<void> _openLibrary() async {
+    final library = _library;
+    if (library == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => LibraryScreen(
+          library: library,
+          directory: widget.directory,
+        ),
+      ),
+    );
+    if (mounted) _load();
   }
 
   Future<void> _openPin(Pin pin) async {
@@ -384,6 +459,34 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
                       ],
                     ),
                   Expanded(child: ios ? _iosSearch() : _materialSearch()),
+                  if (ios)
+                    CupertinoButton(
+                      key: const Key('add-place'),
+                      padding: EdgeInsets.zero,
+                      onPressed: _library == null ? null : () => _openSave(),
+                      child: const Icon(CupertinoIcons.add, size: 26),
+                    )
+                  else
+                    IconButton(
+                      key: const Key('add-place'),
+                      tooltip: 'Save a place',
+                      onPressed: _library == null ? null : () => _openSave(),
+                      icon: const Icon(Icons.add),
+                    ),
+                  if (ios)
+                    CupertinoButton(
+                      key: const Key('library'),
+                      padding: EdgeInsets.zero,
+                      onPressed: _library == null ? null : _openLibrary,
+                      child: const Icon(CupertinoIcons.collections, size: 24),
+                    )
+                  else
+                    IconButton(
+                      key: const Key('library'),
+                      tooltip: 'Lists and tags',
+                      onPressed: _library == null ? null : _openLibrary,
+                      icon: const Icon(Icons.collections_bookmark_outlined),
+                    ),
                   if (_asking && ios) ...[
                     const SizedBox(width: 8),
                     const CupertinoActivityIndicator(),
@@ -537,7 +640,7 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
             onTap: () => _openPin(pin),
             onNavigate: pin.needsLocation
                 ? null
-                : () => _openMaps(navigateUri(pin, 'walking')),
+                : (mode) => _openMaps(navigateUri(pin, mode)),
           );
         },
       );
@@ -584,7 +687,7 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
               onOpen: () => _openPin(selected),
               onNavigate: selected.needsLocation
                   ? null
-                  : () => _openMaps(navigateUri(selected, 'walking')),
+                  : (mode) => _openMaps(navigateUri(selected, mode)),
               onMaps: openInMapsUri(selected) == null
                   ? null
                   : () => _openMaps(openInMapsUri(selected)),
@@ -608,7 +711,7 @@ class _PinCard extends StatelessWidget {
   final double? distance;
   final bool selected;
   final VoidCallback onTap;
-  final VoidCallback? onNavigate;
+  final void Function(String mode)? onNavigate;
 
   @override
   Widget build(BuildContext context) {
@@ -677,22 +780,11 @@ class _PinCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: ios
-                      ? CupertinoButton.filled(
-                          key: Key('navigate-${pin.id}'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          onPressed: onNavigate,
-                          child: const Text('Navigate'),
-                        )
-                      : FilledButton.icon(
-                          key: Key('navigate-${pin.id}'),
-                          onPressed: onNavigate,
-                          icon: const Icon(Icons.navigation),
-                          label: const Text('Navigate'),
-                        ),
+                  child: _TravelMenu(
+                    pinId: pin.id,
+                    ios: ios,
+                    onSelected: onNavigate!,
+                  ),
                 ),
               ],
             ],
@@ -715,7 +807,7 @@ class _PreviewCard extends StatelessWidget {
   final Pin pin;
   final double? distance;
   final VoidCallback onOpen;
-  final VoidCallback? onNavigate;
+  final void Function(String mode)? onNavigate;
   final VoidCallback? onMaps;
 
   @override
@@ -778,20 +870,11 @@ class _PreviewCard extends StatelessWidget {
             Row(
               children: [
                 if (onNavigate != null)
-                  ios
-                      ? CupertinoButton.filled(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          onPressed: onNavigate,
-                          child: const Text('Navigate'),
-                        )
-                      : FilledButton.icon(
-                          onPressed: onNavigate,
-                          icon: const Icon(Icons.navigation),
-                          label: const Text('Navigate'),
-                        ),
+                  _TravelMenu(
+                    pinId: pin.id,
+                    ios: ios,
+                    onSelected: onNavigate!,
+                  ),
                 if (onMaps != null) ...[
                   const SizedBox(width: 8),
                   ios
@@ -932,6 +1015,56 @@ class _Message extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _TravelMenu extends StatelessWidget {
+  const _TravelMenu({
+    required this.pinId,
+    required this.ios,
+    required this.onSelected,
+  });
+
+  final String pinId;
+  final bool ios;
+  final void Function(String mode) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      key: Key('navigate-$pinId'),
+      tooltip: 'Navigate',
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        for (final mode in travelModes)
+          PopupMenuItem(value: mode, child: Text(travelModeLabel(mode))),
+      ],
+      child: ios
+          ? const DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color(0xFF1F6B4A),
+                borderRadius: BorderRadius.all(Radius.circular(8)),
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Text(
+                  'Navigate',
+                  style: TextStyle(color: Color(0xFFFFFFFF)),
+                ),
+              ),
+            )
+          : const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.navigation, size: 18),
+                  SizedBox(width: 6),
+                  Text('Navigate'),
+                ],
+              ),
+            ),
     );
   }
 }

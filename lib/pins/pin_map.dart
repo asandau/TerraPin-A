@@ -13,11 +13,13 @@ class PinMap extends StatefulWidget {
     required this.pins,
     required this.selectedId,
     required this.onSelect,
+    this.onMapTap,
   });
 
   final List<Pin> pins;
   final String? selectedId;
   final ValueChanged<String?> onSelect;
+  final void Function(double latitude, double longitude)? onMapTap;
 
   @override
   State<PinMap> createState() => _PinMapState();
@@ -139,7 +141,14 @@ class _PinMapState extends State<PinMap> {
         _styleReady = true;
         _draw();
       },
-      onMapClick: (Point<double> _, LatLng _) => widget.onSelect(null),
+      onMapClick: (Point<double> _, LatLng point) {
+        final drop = widget.onMapTap;
+        if (drop != null) {
+          drop(point.latitude, point.longitude);
+          return;
+        }
+        widget.onSelect(null);
+      },
     );
   }
 }

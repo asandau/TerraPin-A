@@ -230,8 +230,11 @@ String? listEmoji(Pin pin) {
   return null;
 }
 
-/// Emoji drawn on the map and in the place list.
-String markerEmoji(Pin pin) => visitStatusEmoji(pin.visitStatus);
+/// Emoji drawn on the map. A sublist wins, then its list. No list is a plain pin.
+String markerEmoji(Pin pin) {
+  final emoji = listEmoji(pin)?.trim() ?? '';
+  return emoji.isEmpty ? '📍' : emoji;
+}
 
 String slugify(String name) {
   final slug = name

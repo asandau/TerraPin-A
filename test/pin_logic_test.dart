@@ -114,7 +114,7 @@ void main() {
     expect(sliderFromRadiusMeters(maxFilterRadiusMeters), closeTo(1, 0.001));
   });
 
-  test('sharing list emoji stays on the list, and the map uses status', () {
+  test('the map pin uses the sublist emoji, or a plain pin', () {
     final pin = _pin(
       id: 'cafe',
       lists: const [
@@ -136,9 +136,71 @@ void main() {
     );
 
     expect(listEmoji(pin), '💻');
-    expect(markerEmoji(pin), '🚩');
+    expect(markerEmoji(pin), '💻');
+    expect(markerEmoji(_pin(id: 'plain')), '📍');
     expect(visitStatusEmoji('favorite'), '❤️');
     expect(visitStatusEmoji('visited'), '✅');
+  });
+
+  test('a parent list filter includes its sublists', () {
+    final parent = _pin(
+      id: 'parent',
+      lists: const [
+        PinList(
+          id: 'cafes',
+          name: 'Cafes',
+          icon: '☕',
+          parentId: null,
+          archivedAt: null,
+        ),
+      ],
+    );
+    final child = _pin(
+      id: 'child',
+      lists: const [
+        PinList(
+          id: 'wifi',
+          name: 'Wifi',
+          icon: '💻',
+          parentId: 'cafes',
+          archivedAt: null,
+        ),
+      ],
+    );
+    final other = _pin(id: 'other');
+    const lists = [
+      PinList(
+        id: 'cafes',
+        name: 'Cafes',
+        icon: '☕',
+        parentId: null,
+        archivedAt: null,
+      ),
+      PinList(
+        id: 'wifi',
+        name: 'Wifi',
+        icon: '💻',
+        parentId: 'cafes',
+        archivedAt: null,
+      ),
+    ];
+
+    expect(
+      applyPinFilter(
+        [parent, child, other],
+        const PinFilter(listId: 'cafes'),
+        lists: lists,
+      ).map((pin) => pin.id),
+      ['parent', 'child'],
+    );
+    expect(
+      applyPinFilter(
+        [parent, child, other],
+        const PinFilter(listId: 'wifi'),
+        lists: lists,
+      ).map((pin) => pin.id),
+      ['child'],
+    );
   });
 
   test('navigate URL aims Google Maps at the pin', () {

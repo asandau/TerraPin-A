@@ -1,0 +1,118 @@
+[
+  {
+    "name": "short link",
+    "url": "https://maps.app.goo.gl/abcDEF",
+    "title": "",
+    "redirects": {
+      "https://maps.app.goo.gl/abcDEF": "https://www.google.com/maps/place/Cafe+Name/@52.52,13.405,17z/data=!3d52.52!4d13.405"
+    },
+    "expect": {
+      "name": "Cafe Name",
+      "latitude": 52.52,
+      "longitude": 13.405,
+      "mapsUrl": "https://maps.app.goo.gl/abcDEF",
+      "needsLocation": false,
+      "isPrivate": false
+    }
+  },
+  {
+    "name": "link only in text",
+    "url": "",
+    "text": "Look at this https://www.google.com/maps/place/Market/@18.79,98.98,17z/data=!3d18.79!4d98.98",
+    "title": "Ignored",
+    "expect": {
+      "name": "Market",
+      "latitude": 18.79,
+      "longitude": 98.98,
+      "mapsUrl": "https://www.google.com/maps/place/Market/@18.79,98.98,17z/data=!3d18.79!4d98.98",
+      "needsLocation": false
+    }
+  },
+  {
+    "name": "consent hop",
+    "url": "https://consent.google.com/m?continue=https%3A%2F%2Fwww.google.com%2Fmaps%2Fplace%2FCafe%2BName%2F%4052.52%2C13.405%2C17z%2Fdata%3D!3d52.52!4d13.405",
+    "expect": {
+      "name": "Cafe Name",
+      "latitude": 52.52,
+      "longitude": 13.405,
+      "needsLocation": false
+    }
+  },
+  {
+    "name": "pin beats view center",
+    "url": "https://www.google.com/maps/place/Cafe+Name/@52.52,13.405,17z/data=!3d52.53!4d13.41",
+    "expect": {
+      "name": "Cafe Name",
+      "latitude": 52.53,
+      "longitude": 13.41,
+      "needsLocation": false
+    }
+  },
+  {
+    "name": "dropped pin",
+    "url": "https://www.google.com/maps/@18.788,98.985,17z",
+    "title": "Somewhere",
+    "expect": {
+      "name": "Somewhere",
+      "latitude": 18.788,
+      "longitude": 98.985,
+      "needsLocation": false,
+      "isPrivate": true,
+      "googlePlaceId": null
+    }
+  },
+  {
+    "name": "query coordinates",
+    "url": "https://www.google.com/maps/search/?api=1&query=18.788,98.985",
+    "expect": {
+      "name": "Dropped pin",
+      "latitude": 18.788,
+      "longitude": 98.985,
+      "isPrivate": true,
+      "needsLocation": false
+    }
+  },
+  {
+    "name": "name only",
+    "url": "https://www.google.com/maps/place/Cafe+Name",
+    "title": "",
+    "expect": {
+      "name": "Cafe Name",
+      "latitude": null,
+      "longitude": null,
+      "needsLocation": true,
+      "isPrivate": false
+    }
+  },
+  {
+    "name": "place id already in the link",
+    "url": "https://www.google.com/maps/place/Cafe+Name/@52.52,13.405,17z/data=!1sChIJabc123xyz!3d52.52!4d13.405",
+    "expect": {
+      "name": "Cafe Name",
+      "googlePlaceId": "ChIJabc123xyz",
+      "isPrivate": false
+    }
+  },
+  {
+    "name": "cid is not a place id",
+    "url": "https://www.google.com/maps?cid=1&q=Cafe&ftid=0x30e29ecfc2f455e1:0x8c1b4484334e5131",
+    "expect": {
+      "googleCid": "0x30e29ecfc2f455e1:0x8c1b4484334e5131",
+      "googlePlaceId": null,
+      "name": "Cafe"
+    }
+  },
+  {
+    "name": "refused",
+    "url": "https://example.com/not-maps",
+    "error": "That is not a Google Maps link."
+  },
+  {
+    "name": "redirect leaves google",
+    "url": "https://maps.app.goo.gl/leave",
+    "redirects": {
+      "https://maps.app.goo.gl/leave": "https://example.com/phish"
+    },
+    "error": "That is not a Google Maps link."
+  }
+]

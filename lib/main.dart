@@ -8,8 +8,12 @@ import 'package:terrapin/config/supabase_config.dart';
 import 'package:terrapin/ui/ios_chrome.dart';
 import 'package:terrapin/pins/grok_filter.dart';
 import 'package:terrapin/pins/grok_question.dart';
+import 'package:terrapin/pins/geocoder.dart';
 import 'package:terrapin/pins/organizer_screen.dart';
 import 'package:terrapin/pins/pin_directory.dart';
+import 'package:terrapin/pins/place_id_lookup.dart';
+import 'package:terrapin/pins/share_bridge.dart';
+import 'package:terrapin/pins/share_intake.dart';
 import 'package:terrapin/pins/supabase_pin_directory.dart';
 
 Future<void> main() async {
@@ -20,7 +24,17 @@ Future<void> main() async {
   );
   final client = Supabase.instance.client;
   final auth = AuthStore(SupabaseAuth(client));
-  runApp(TerraPinApp(auth: auth, pins: SupabasePinDirectory(client)));
+  final shares = ShareIntake();
+  runApp(
+    TerraPinApp(
+      auth: auth,
+      pins: SupabasePinDirectory(client),
+      shares: shares,
+      placeIds: SupabasePlaceIdLookup(client),
+      geocoder: SupabaseGeocoder(client),
+    ),
+  );
+  await ShareBridge.bind(shares);
 }
 
 class TerraPinApp extends StatelessWidget {
@@ -29,11 +43,17 @@ class TerraPinApp extends StatelessWidget {
     required this.auth,
     required this.pins,
     this.questions,
+    this.shares,
+    this.placeIds = const SkippingPlaceIdLookup(),
+    this.geocoder = const DisabledGeocoder(),
   });
 
   final AuthStore auth;
   final PinDirectory pins;
   final QuestionInterpreter? questions;
+  final ShareIntake? shares;
+  final PlaceIdLookup placeIds;
+  final Geocoder geocoder;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +74,9 @@ class TerraPinApp extends StatelessWidget {
               auth: auth,
               directory: pins,
               questions: questions ?? GrokQuestionInterpreter(),
+              shares: shares,
+              placeIds: placeIds,
+              geocoder: geocoder,
             );
           }
           return AuthScreen(auth: auth);

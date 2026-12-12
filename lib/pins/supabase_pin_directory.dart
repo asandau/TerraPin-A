@@ -167,10 +167,167 @@ class SupabasePinDirectory implements PinDirectory {
     ]);
   }
 
+  @override
+  Future<String> saveShared(SharedDraft draft) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw PinDirectoryException('Log in again.');
+    }
+    try {
+      final listIds = {...draft.listIds};
+      for (final list in draft.newLists) {
+        final created = await _client
+            .from('lists')
+            .insert({
+              'tenant_id': await _tenantId(),
+              'created_by_user_id': userId,
+              'parent_id': list.parentId,
+              'name': list.name.trim(),
+              'icon': list.icon.trim().isEmpty ? '📍' : list.icon.trim(),
+            })
+            .select('id')
+            .single();
+        listIds.add(created['id'].toString());
+      }
+      final tagIds = {...draft.tagIds};
+      final tenantId = await _tenantId();
+      for (final tag in draft.newTags) {
+        tagIds.add(await _findOrCreateTag(tenantId, tag.name));
+      }
+      final raw = await _client.rpc(
+        'save_shared_place',
+        params: {
+          'p_name': draft.name.trim(),
+          'p_maps_url': draft.mapsUrl.trim(),
+          'p_latitude': draft.latitude,
+          'p_longitude': draft.longitude,
+          'p_google_place_id': draft.googlePlaceId,
+          'p_google_cid': draft.googleCid,
+          'p_is_private': draft.isPrivate,
+          'p_note': draft.note,
+          'p_rating': draft.rating,
+          'p_list_ids': listIds.toList(),
+          'p_tag_ids': tagIds.toList(),
+          'p_source': draft.source,
+        },
+      );
+      final body = raw is Map ? raw : {};
+      final pinId = body['pinId']?.toString() ?? '';
+      if (pinId.isEmpty) {
+        throw PinDirectoryException('Could not save this place.');
+      }
+      return pinId;
+    } on PinDirectoryException {
+      rethrow;
+    } on PostgrestException catch (error) {
+      throw PinDirectoryException(_saveMessage(error));
+    }
+  }
+
+  @override
+  Future<void> createList(NewList list) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw PinDirectoryException('Log in again.');
+    try {
+      await _client.from('lists').insert({
+        'tenant_id': await _tenantId(),
+        'created_by_user_id': userId,
+        'parent_id': list.parentId,
+        'name': list.name.trim(),
+        'icon': list.icon.trim().isEmpty ? '📍' : list.icon.trim(),
+      });
+    } on PostgrestException catch (error) {
+      throw PinDirectoryException(_saveMessage(error));
+    }
+  }
+
+  @override
+  Future<void> updateList({
+    required String id,
+    required String name,
+    required String icon,
+  }) async {
+    try {
+      await _client
+          .from('lists')
+          .update({
+            'name': name.trim(),
+            'icon': icon.trim().isEmpty ? '📍' : icon.trim(),
+          })
+          .eq('id', id);
+    } on PostgrestException catch (error) {
+      throw PinDirectoryException(_saveMessage(error));
+    }
+  }
+
+  @override
+  Future<void> deleteList(String id) async {
+    try {
+      await _client.rpc('delete_list', params: {'p_list_id': id});
+    } on PostgrestException catch (error) {
+      throw PinDirectoryException(_saveMessage(error));
+    }
+  }
+
+  @override
+  Future<void> renameTag({required String id, required String name}) async {
+    final trimmed = name.trim();
+    try {
+      await _client
+          .from('tags')
+          .update({'name': trimmed, 'slug': slugify(trimmed)})
+          .eq('id', id);
+    } on PostgrestException catch (error) {
+      throw PinDirectoryException(_saveMessage(error));
+    }
+  }
+
+  @override
+  Future<TakeoutImportResult> importTakeout(List<TakeoutPlace> rows) async {
+    try {
+      final raw = await _client.rpc(
+        'import_takeout',
+        params: {
+          'p_rows': [for (final row in rows) row.toJson()],
+        },
+      );
+      final body = raw is Map ? raw : {};
+      return TakeoutImportResult(
+        imported: (body['imported'] as num?)?.toInt() ?? 0,
+        kept: (body['kept'] as num?)?.toInt() ?? 0,
+      );
+    } on PostgrestException catch (error) {
+      throw PinDirectoryException(_saveMessage(error));
+    }
+  }
+
+  Future<String> _tenantId() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw PinDirectoryException('Log in again.');
+    final memberships = await _client
+        .from('tenant_memberships')
+        .select('tenant_id, tenants(type)')
+        .eq('user_id', userId);
+    final tenantId = tenantIdFromMemberships(memberships);
+    if (tenantId == null) {
+      throw PinDirectoryException('Your workspace is missing.');
+    }
+    return tenantId;
+  }
+
   String _saveMessage(PostgrestException error) {
     final message = error.message.toLowerCase();
     if (message.contains('share_link') || message.contains('source_url')) {
       return 'A shared place needs its Google Maps link.';
+    }
+    if (message.contains('not in this workspace')) {
+      return 'That list is not in this workspace.';
+    }
+    if (message.contains('rating')) return 'Rating is from 1 to 5.';
+    if (error.code == '23505') return 'That name is already used.';
+    final text = error.message.trim();
+    if (text.isNotEmpty && !text.toLowerCase().contains('duplicate')) {
+      return text;
     }
     return 'Could not save this place.';
   }

@@ -101,9 +101,9 @@ Indexes: primary keys, `places.list_id`, a GiST index on `location`, a GIN index
 
 ### Tasks
 
-- **O1.1** Migration that creates both tables, the checks, the foreign keys, and the indexes.
-- **O1.2** Shared `List` and `Place` types imported by the API and the UI. Field names match the JSON in O2, not the column names.
-- **O1.3** A short comment in the migration that this install has one user and no owner column.
+- [x] **O1.1** Migration that creates both tables, the checks, the foreign keys, and the indexes.
+- [ ] **O1.2** Shared `List` and `Place` types imported by the API and the UI. Field names match the JSON in O2, not the column names.
+- [ ] **O1.3** A short comment in the migration that this install has one user and no owner column.
 
 **Done when:** both of you can migrate a local database and the types compile against it.
 
@@ -233,9 +233,9 @@ One style URL, chosen in O3, read by both maps from one config value. OpenFreeMa
 
 ### Tasks
 
-- **O2.1** Check in the contract module: the JSON types, the route list, the navigate function's signature, and the geocode response.
-- **O2.2** One fixture file of lists and places that validates against those types. Include a parent list, a sublist, a place on each, a place on no list, and a place with no coordinates.
-- **O2.3** One fixture file of share payloads and Maps URLs for the parser: short link, link only in `text`, consent hop, `!3d`/`!4d` disagreeing with `@`, dropped pin, `?q=lat,lng`, name only, and one URL that must be refused.
+- [ ] **O2.1** Check in the contract module: the JSON types, the route list, the navigate function's signature, and the geocode response.
+- [ ] **O2.2** One fixture file of lists and places that validates against those types. Include a parent list, a sublist, a place on each, a place on no list, and a place with no coordinates.
+- [x] **O2.3** One fixture file of share payloads and Maps URLs for the parser: short link, link only in `text`, consent hop, `!3d`/`!4d` disagreeing with `@`, dropped pin, `?q=lat,lng`, name only, and one URL that must be refused.
 
 **Done when:** both tracks can import the types and the fixtures without talking to a live route.
 
@@ -243,10 +243,10 @@ One style URL, chosen in O3, read by both maps from one config value. OpenFreeMa
 
 **Together. S. Same sitting as O1 and O2.**
 
-- **O3.1** One process that serves the pages and the API. Local Postgres with PostGIS.
-- **O3.2** Home screen that renders the fixture place names.
-- **O3.3** Record the tile style URL in the config from O2.
-- **O3.4** Agree the three decisions and leave them: one app for the PWA and the API, single user for v1, one tile source.
+- [ ] **O3.1** One process that serves the pages and the API. Local Postgres with PostGIS.
+- [ ] **O3.2** Home screen that renders the fixture place names.
+- [x] **O3.3** Record the tile style URL in the config from O2.
+- [ ] **O3.4** Agree the three decisions and leave them: one app for the PWA and the API, single user for v1, one tile source.
 
 **Done when:** a fresh checkout migrates, boots, and shows a fixture place.
 
@@ -256,15 +256,15 @@ One style URL, chosen in O3, read by both maps from one config value. OpenFreeMa
 
 Implement O2's parse rules. The parser reads the URL only. It does not scrape the Maps page.
 
-- **1.1** Take the link from `url`, otherwise the first link in `text`. Keep `title`.
-- **1.2** Follow redirects on the Google host allowlist. Cap the hops. Send no cookies.
-- **1.3** Unwrap `consent.google.com` via `continue`.
-- **1.4** Read the name, the coordinates, and the original link.
-- **1.5** Prefer `!3d` / `!4d` when they disagree with `@`.
-- **1.6** Accept a place URL, a dropped pin, and a `?q=lat,lng` link through this same parser.
-- **1.7** Name and no coordinates → `needsLocation`. Share title is the name when the path has none.
-- **1.8** Refuse a non-Maps link and a redirect off the allowlist.
-- **1.9** From the same URL, read a Google place id when it is already there: a `query_place_id` or `place_id` parameter, or a `ChIJ…` value in the `data=` blob. A CID (`0x…:0x…`) is `googleCid`, not a place id. No Places API call in this task.
+- [x] **1.1** Take the link from `url`, otherwise the first link in `text`. Keep `title`.
+- [x] **1.2** Follow redirects on the Google host allowlist. Cap the hops. Send no cookies.
+- [x] **1.3** Unwrap `consent.google.com` via `continue`.
+- [x] **1.4** Read the name, the coordinates, and the original link.
+- [x] **1.5** Prefer `!3d` / `!4d` when they disagree with `@`.
+- [x] **1.6** Accept a place URL, a dropped pin, and a `?q=lat,lng` link through this same parser.
+- [x] **1.7** Name and no coordinates → `needsLocation`. Share title is the name when the path has none.
+- [x] **1.8** Refuse a non-Maps link and a redirect off the allowlist.
+- [x] **1.9** From the same URL, read a Google place id when it is already there: a `query_place_id` or `place_id` parameter, or a `ChIJ…` value in the `data=` blob. A CID (`0x…:0x…`) is `googleCid`, not a place id. No Places API call in this task.
 
 **Done when:** the O2 URL fixtures pass without a browser. Add fixtures for a URL that already contains a place id, and one that contains only a CID.
 
@@ -325,11 +325,11 @@ Write the check time to `provider_metadata.place_id_checked_at`. A new id replac
 
 ### Tasks
 
-- **11.1** A server function the save screen calls with the parser draft. The Google API key is a server secret.
-- **11.2** Use the place id from task 1.9 when it exists, and do not call Text Search.
-- **11.3** Otherwise send the Text Search request above. Persist one id, or return several candidates for the save screen.
-- **11.4** On save, insert or reuse the `places` row by `google_place_id`. Leave the column empty when there is no id or the place is private.
-- **11.5** A refresh job for ids whose `place_id_checked_at` is older than 12 months, using the Place Details request above.
+- [x] **11.1** A server function the save screen calls with the parser draft. The Google API key is a server secret.
+- [x] **11.2** Use the place id from task 1.9 when it exists, and do not call Text Search.
+- [x] **11.3** Otherwise send the Text Search request above. Persist one id, or return several candidates for the save screen.
+- [x] **11.4** On save, insert or reuse the `places` row by `google_place_id`. Leave the column empty when there is no id or the place is private.
+- [ ] **11.5** A refresh job for ids whose `place_id_checked_at` is older than 12 months, using the Place Details request above.
 
 **Done when:** two different Maps links for the same café produce one `places` row, and a private pin stores no Google place id.
 
@@ -339,9 +339,9 @@ Write the check time to `provider_metadata.place_id_checked_at`. A new id replac
 
 `GET /api/places` as specified in O2, on the real tables.
 
-- **2.1** No filters: every place, newest first, with `listEmoji`.
-- **2.2** `tags`, `minRating`, `q`, `list`, and the distance triple, including the combination rules in O2.
-- **2.3** Tests use the O2 place fixtures.
+- [x] **2.1** No filters: every place, newest first, with `listEmoji`.
+- [x] **2.2** `tags`, `minRating`, `q`, `list`, and the distance triple, including the combination rules in O2.
+- [ ] **2.3** Tests use the O2 place fixtures.
 
 **Done when:** those filters pass from a test. The map can still be on fixtures.
 
@@ -349,14 +349,14 @@ Write the check time to `provider_metadata.place_id_checked_at`. A new id replac
 
 **Person A. M. Fixture lists. Its own one-pin map, not the collection map.**
 
-- **3.1** `POST`, `GET /api/places/:id`, `PATCH`, and `DELETE` enforcing the O1 checks.
-- **3.2** Paste field calls `POST /api/places/parse`.
-- **3.3** Show the parser error on that screen.
-- **3.4** Draft shows the name and a one-pin map on the tile URL from O3.
-- **3.5** Fields for list or sublist (fixture lists), tags, note, and rating.
-- **3.6** Save writes the row and opens it.
-- **3.7** When `needsLocation` is set, a tap on that map sets the point.
-- **3.8** Edit and delete use the same form. Moving lists is a PATCH.
+- [ ] **3.1** `POST`, `GET /api/places/:id`, `PATCH`, and `DELETE` enforcing the O1 checks.
+- [x] **3.2** Paste field calls `POST /api/places/parse`.
+- [x] **3.3** Show the parser error on that screen.
+- [x] **3.4** Draft shows the name and a one-pin map on the tile URL from O3.
+- [x] **3.5** Fields for list or sublist (fixture lists), tags, note, and rating.
+- [x] **3.6** Save writes the row and opens it.
+- [x] **3.7** When `needsLocation` is set, a tap on that map sets the point.
+- [x] **3.8** Edit and delete use the same form. Moving lists is a PATCH.
 
 **Done when:** pasting a link, choosing a fixture list, and saving writes a row. A name-only link can be saved after a pin drop.
 
@@ -364,14 +364,14 @@ Write the check time to `provider_metadata.place_id_checked_at`. A new id replac
 
 **Person B. L. Fixture places.**
 
-- **9.1** List routes from O2. Reject a third level. Emoji defaults when omitted.
-- **9.2** Lists screen: emoji, name, sublists. Create, rename, change emoji.
-- **9.3** Delete confirms, then unlist those places and remove sublists.
-- **9.4** A list shows its places and its sublists' places. A sublist shows its own.
-- **9.5** Move a place between lists, or clear its list.
-- **9.6** Add and remove tags on a place.
-- **9.7** A tags screen lists each tag and its places.
-- **9.8** Renaming a tag updates every place that has it.
+- [ ] **9.1** List routes from O2. Reject a third level. Emoji defaults when omitted.
+- [x] **9.2** Lists screen: emoji, name, sublists. Create, rename, change emoji.
+- [x] **9.3** Delete confirms, then unlist those places and remove sublists.
+- [x] **9.4** A list shows its places and its sublists' places. A sublist shows its own.
+- [x] **9.5** Move a place between lists, or clear its list.
+- [x] **9.6** Add and remove tags on a place.
+- [x] **9.7** A tags screen lists each tag and its places.
+- [x] **9.8** Renaming a tag updates every place that has it.
 
 **Done when:** a list, a sublist, a place on that sublist, and a tag can be created and found again.
 
@@ -381,13 +381,13 @@ Write the check time to `provider_metadata.place_id_checked_at`. A new id replac
 
 MapLibre GL JS. TerraPin pins only.
 
-- **4.1** Map of the fixture places. Tap a marker to select it.
-- **4.2** The read is the fixture file. Integration points it at `GET /api/places`.
-- **4.3** The selected place shows name, list, tags, rating, and note. The list beside the map stays on the same selection.
-- **4.4** Places with no coordinates still appear in the list.
-- **4.5** Filters for text, tags, rating, list, and distance (1 km, 5 km, 25 km, 100 km). Distance off when the browser location is unavailable.
-- **4.6** Marker emoji follows `listEmoji`. A null emoji is a plain pin.
-- **4.7** Empty states: no places, and no matches.
+- [x] **4.1** Map of the fixture places. Tap a marker to select it.
+- [x] **4.2** The read is the fixture file. Integration points it at `GET /api/places`.
+- [x] **4.3** The selected place shows name, list, tags, rating, and note. The list beside the map stays on the same selection.
+- [x] **4.4** Places with no coordinates still appear in the list.
+- [x] **4.5** Filters for text, tags, rating, list, and distance (1 km, 5 km, 25 km, 100 km). Distance off when the browser location is unavailable.
+- [x] **4.6** Marker emoji follows `listEmoji`. A null emoji is a plain pin.
+- [x] **4.7** Empty states: no places, and no matches.
 
 **Done when:** fixture places show with the right emoji, and each filter changes the map and the list.
 
@@ -395,10 +395,10 @@ MapLibre GL JS. TerraPin pins only.
 
 **Person B. S. Uses the function signature from O2.**
 
-- **5.1** Implement the navigate URL function and open it from a Navigate button.
-- **5.2** Offer all five travel modes. Tests lock the query string.
-- **5.3** Open in Google Maps goes to `mapsUrl`.
-- **5.4** Hide Navigate while `needsLocation` is set.
+- [x] **5.1** Implement the navigate URL function and open it from a Navigate button.
+- [x] **5.2** Offer all five travel modes. Tests lock the query string.
+- [x] **5.3** Open in Google Maps goes to `mapsUrl`.
+- [x] **5.4** Hide Navigate while `needsLocation` is set.
 
 **Done when:** each travel mode opens Google Maps aimed at that place.
 
@@ -406,12 +406,12 @@ MapLibre GL JS. TerraPin pins only.
 
 **Same days, split. B owns 6.1–6.3. A owns 6.4–6.5. 6.6 is a joint check.**
 
-- **6.1** Manifest: name, icons, standalone display, start URL.
-- **6.2** The share target from O2.
-- **6.3** A service worker sufficient for Chrome to offer installation.
-- **6.4** `GET /share` opens the save screen with `title`, `text`, and `url`.
-- **6.5** That screen parses and saves through the same routes as paste.
-- **6.6** Joint check on an Android phone: share from Google Maps into the installed app, save, and see the row.
+- [ ] **6.1** Manifest: name, icons, standalone display, start URL.
+- [ ] **6.2** The share target from O2.
+- [ ] **6.3** A service worker sufficient for Chrome to offer installation.
+- [ ] **6.4** `GET /share` opens the save screen with `title`, `text`, and `url`.
+- [x] **6.5** That screen parses and saves through the same routes as paste.
+- [ ] **6.6** Joint check on an Android phone: share from Google Maps into the installed app, save, and see the row.
 
 **Done when:** the manifest installs, `/share` opens a draft, and the phone check stores a place.
 
@@ -419,10 +419,10 @@ MapLibre GL JS. TerraPin pins only.
 
 **Person A. L. Opens the `/share` URL from O2. A stub page is enough while the save screen is in progress.**
 
-- **10.1** An iOS app that hosts a share extension and opens TerraPin's save URL.
-- **10.2** The extension passes `title`, `text`, and `url` through to `/share`.
-- **10.3** Saving uses `POST /api/places`.
-- **10.4** On an iPhone, share a place from Google Maps and confirm the row.
+- [x] **10.1** An iOS app that hosts a share extension and opens TerraPin's save URL.
+- [x] **10.2** The extension passes `title`, `text`, and `url` through to `/share`.
+- [ ] **10.3** Saving uses `POST /api/places`.
+- [ ] **10.4** On an iPhone, share a place from Google Maps and confirm the row.
 
 **Done when:** the iPhone share sheet can store a place through the same API as paste.
 
@@ -430,10 +430,10 @@ MapLibre GL JS. TerraPin pins only.
 
 **Person A. S. Our route from O2. The save screen's map.**
 
-- **7.1** `GET /api/geocode` with cache, User-Agent, and the rate limit.
-- **7.2** Show suggestions when `needsLocation` is set, including several matches for a chain name.
-- **7.3** Confirming or dragging sets the coordinates that save will store.
-- **7.4** With this route turned off, a manual pin drop still saves.
+- [x] **7.1** `GET /api/geocode` with cache, User-Agent, and the rate limit.
+- [x] **7.2** Show suggestions when `needsLocation` is set, including several matches for a chain name.
+- [x] **7.3** Confirming or dragging sets the coordinates that save will store.
+- [x] **7.4** With this route turned off, a manual pin drop still saves.
 
 **Done when:** a name-only link can be saved on a point the user confirmed.
 
@@ -449,11 +449,11 @@ No API reads a Google account's saved lists. The user uploads a Takeout zip once
 | Saved Places.json | Places, usually with coordinates. `[0, 0]` needs a location |
 | My Maps KML/KMZ | Places with coordinates. The map name becomes a list |
 
-- **8.1** Accept the zip and detect those three file kinds.
-- **8.2** Import each kind into the O1 tables. Run Maps URLs through the parser.
-- **8.3** A second CSV that contains a known `mapsUrl` does not move the place off its current list.
-- **8.4** Geocode rows with no coordinates through WP-7, and let the user confirm uncertain matches.
-- **8.5** Importing the same zip again does not duplicate places or wipe notes.
+- [x] **8.1** Accept the zip and detect those three file kinds.
+- [x] **8.2** Import each kind into the O1 tables. Run Maps URLs through the parser.
+- [x] **8.3** A second CSV that contains a known `mapsUrl` does not move the place off its current list.
+- [ ] **8.4** Geocode rows with no coordinates through WP-7, and let the user confirm uncertain matches.
+- [x] **8.5** Importing the same zip again does not duplicate places or wipe notes.
 
 **Done when:** a Takeout zip becomes places on lists, and a second import keeps notes.
 
