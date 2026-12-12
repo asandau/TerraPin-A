@@ -1,3 +1,6 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoSearchTextField, CupertinoSlidingSegmentedControl;
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:terrapin/auth/auth_backend.dart';
@@ -110,6 +113,28 @@ void main() {
     expect(find.text('Cafe'), findsNothing);
     expect(find.text('Park'), findsNothing);
     expect(find.text('Nothing matches'), findsOneWidget);
+  });
+
+  testWidgets('ios uses the system search field and sliding map switch', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrganizerScreen(
+          auth: AuthStore(_QuietAuth()),
+          directory: _MemoryPins(),
+          initialView: OrganizerView.list,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CupertinoSearchTextField), findsOneWidget);
+    expect(find.byType(CupertinoSlidingSegmentedControl<OrganizerView>), findsOneWidget);
+    expect(find.text('Map'), findsOneWidget);
   });
 }
 

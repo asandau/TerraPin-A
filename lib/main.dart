@@ -1,8 +1,11 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoButton, CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:terrapin/auth/auth_store.dart';
 import 'package:terrapin/auth/supabase_auth.dart';
 import 'package:terrapin/config/supabase_config.dart';
+import 'package:terrapin/ui/ios_chrome.dart';
 import 'package:terrapin/pins/grok_filter.dart';
 import 'package:terrapin/pins/grok_question.dart';
 import 'package:terrapin/pins/organizer_screen.dart';
@@ -40,6 +43,9 @@ class TerraPinApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1F6B4A)),
         useMaterial3: true,
       ),
+      builder: (context, child) {
+        return Theme(data: withIosChrome(Theme.of(context)), child: child!);
+      },
       home: ListenableBuilder(
         listenable: auth,
         builder: (context, _) {
@@ -106,9 +112,35 @@ class _AuthScreenState extends State<AuthScreen> {
     });
   }
 
+  String get _authActionLabel {
+    if (_busy) return 'Please wait';
+    return _registering ? 'Create account' : 'Log in';
+  }
+
+  String get _toggleLabel {
+    return _registering
+        ? 'Already have an account? Log in'
+        : 'Need an account? Create one';
+  }
+
+  void _toggleMode() {
+    setState(() {
+      _registering = !_registering;
+      _error = null;
+      _notice = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ios = cupertinoPlatform(context);
+    final fieldBorder = ios
+        ? OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide.none,
+          )
+        : const OutlineInputBorder();
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -134,9 +166,11 @@ class _AuthScreenState extends State<AuthScreen> {
                       keyboardType: TextInputType.emailAddress,
                       autofillHints: const [AutofillHints.email],
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Email',
-                        border: OutlineInputBorder(),
+                        filled: ios,
+                        fillColor: ios ? const Color(0xFFE5E5EA) : null,
+                        border: fieldBorder,
                       ),
                       validator: (value) {
                         final email = value?.trim() ?? '';
@@ -163,11 +197,19 @@ class _AuthScreenState extends State<AuthScreen> {
                       },
                       decoration: InputDecoration(
                         labelText: 'Password',
-                        border: const OutlineInputBorder(),
+                        filled: ios,
+                        fillColor: ios ? const Color(0xFFE5E5EA) : null,
+                        border: fieldBorder,
                         suffixIcon: IconButton(
                           onPressed: () => setState(() => _obscure = !_obscure),
                           icon: Icon(
-                            _obscure ? Icons.visibility : Icons.visibility_off,
+                            ios
+                                ? (_obscure
+                                      ? CupertinoIcons.eye
+                                      : CupertinoIcons.eye_slash)
+                                : (_obscure
+                                      ? Icons.visibility
+                                      : Icons.visibility_off),
                           ),
                         ),
                       ),
@@ -187,9 +229,11 @@ class _AuthScreenState extends State<AuthScreen> {
                         obscureText: _obscure,
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _submit(),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Confirm password',
-                          border: OutlineInputBorder(),
+                          filled: ios,
+                          fillColor: ios ? const Color(0xFFE5E5EA) : null,
+                          border: fieldBorder,
                         ),
                         validator: (value) {
                           if (value != _password.text) {
@@ -216,33 +260,31 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     ],
                     const SizedBox(height: 20),
-                    FilledButton(
-                      key: const Key('submit'),
-                      onPressed: _busy ? null : _submit,
-                      child: Text(
-                        _busy
-                            ? 'Please wait'
-                            : _registering
-                            ? 'Create account'
-                            : 'Log in',
+                    if (ios)
+                      CupertinoButton.filled(
+                        key: const Key('submit'),
+                        onPressed: _busy ? null : _submit,
+                        child: Text(_authActionLabel),
+                      )
+                    else
+                      FilledButton(
+                        key: const Key('submit'),
+                        onPressed: _busy ? null : _submit,
+                        child: Text(_authActionLabel),
                       ),
-                    ),
                     const SizedBox(height: 8),
-                    TextButton(
-                      key: const Key('toggle-mode'),
-                      onPressed: _busy
-                          ? null
-                          : () => setState(() {
-                              _registering = !_registering;
-                              _error = null;
-                              _notice = null;
-                            }),
-                      child: Text(
-                        _registering
-                            ? 'Already have an account? Log in'
-                            : 'Need an account? Create one',
+                    if (ios)
+                      CupertinoButton(
+                        key: const Key('toggle-mode'),
+                        onPressed: _busy ? null : _toggleMode,
+                        child: Text(_toggleLabel),
+                      )
+                    else
+                      TextButton(
+                        key: const Key('toggle-mode'),
+                        onPressed: _busy ? null : _toggleMode,
+                        child: Text(_toggleLabel),
                       ),
-                    ),
                   ],
                 ),
               ),

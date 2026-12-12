@@ -1,5 +1,16 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show
+        CupertinoActionSheet,
+        CupertinoActionSheetAction,
+        CupertinoActivityIndicator,
+        CupertinoButton,
+        CupertinoIcons,
+        CupertinoSearchTextField,
+        CupertinoSlidingSegmentedControl,
+        showCupertinoModalPopup;
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:terrapin/ui/ios_chrome.dart';
 import 'package:terrapin/auth/auth_store.dart';
 import 'package:terrapin/pins/grok_filter.dart';
 import 'package:terrapin/pins/filter_sheet.dart';
@@ -244,6 +255,88 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
     }
   }
 
+  void _clearSearch() {
+    _search.clear();
+    setState(() {
+      _filter = const PinFilter();
+      _summary = null;
+    });
+  }
+
+  void _showAccountSheet(BuildContext context) {
+    final email = widget.auth.email ?? '';
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) {
+        return CupertinoActionSheet(
+          title: email.isEmpty ? null : Text(email),
+          actions: [
+            CupertinoActionSheetAction(
+              key: const Key('logout'),
+              isDestructiveAction: true,
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                widget.auth.logout();
+              },
+              child: const Text('Log out'),
+            ),
+          ],
+          cancelButton: CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(sheetContext),
+            child: const Text('Cancel'),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _iosSearch() {
+    return CupertinoSearchTextField(
+      key: const Key('search'),
+      controller: _search,
+      placeholder: 'Ask, like cafes within a 5 min walk',
+      onChanged: (_) => setState(() {}),
+      onSubmitted: (_) => _ask(),
+      onSuffixTap: _clearSearch,
+    );
+  }
+
+  Widget _materialSearch() {
+    return TextField(
+      key: const Key('search'),
+      controller: _search,
+      textInputAction: TextInputAction.search,
+      onChanged: (_) => setState(() {}),
+      onSubmitted: (_) => _ask(),
+      decoration: InputDecoration(
+        hintText: 'Ask, like cafes within a 5 min walk',
+        isDense: true,
+        filled: true,
+        prefixIcon: _asking
+            ? const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            : const Icon(Icons.search),
+        suffixIcon: _search.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                onPressed: _clearSearch,
+                icon: const Icon(Icons.close),
+              ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -254,6 +347,7 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
     );
     final missingLocation = visible.where((pin) => pin.needsLocation).length;
 
+    final ios = cupertinoPlatform(context);
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -262,79 +356,64 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
               child: Row(
                 children: [
-                  PopupMenuButton<String>(
-                    key: const Key('account-menu'),
-                    tooltip: 'Account',
-                    icon: const Icon(Icons.account_circle_outlined),
-                    onSelected: (value) {
-                      if (value == 'logout') widget.auth.logout();
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        enabled: false,
-                        child: Text(widget.auth.email ?? ''),
-                      ),
-                      const PopupMenuItem(
-                        key: Key('logout'),
-                        value: 'logout',
-                        child: Text('Log out'),
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child: TextField(
-                      key: const Key('search'),
-                      controller: _search,
-                      textInputAction: TextInputAction.search,
-                      onChanged: (_) => setState(() {}),
-                      onSubmitted: (_) => _ask(),
-                      decoration: InputDecoration(
-                        hintText: 'Ask, like cafes within a 5 min walk',
-                        isDense: true,
-                        filled: true,
-                        prefixIcon: _asking
-                            ? const Padding(
-                                padding: EdgeInsets.all(12),
-                                child: SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              )
-                            : const Icon(Icons.search),
-                        suffixIcon: _search.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Clear search',
-                                onPressed: () {
-                                  _search.clear();
-                                  setState(() {
-                                    _filter = const PinFilter();
-                                    _summary = null;
-                                  });
-                                },
-                                icon: const Icon(Icons.close),
-                              ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(28),
-                          borderSide: BorderSide.none,
+                  if (ios)
+                    CupertinoButton(
+                      key: const Key('account-menu'),
+                      padding: EdgeInsets.zero,
+                      onPressed: () => _showAccountSheet(context),
+                      child: const Icon(CupertinoIcons.person_circle, size: 28),
+                    )
+                  else
+                    PopupMenuButton<String>(
+                      key: const Key('account-menu'),
+                      tooltip: 'Account',
+                      icon: const Icon(Icons.account_circle_outlined),
+                      onSelected: (value) {
+                        if (value == 'logout') widget.auth.logout();
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          enabled: false,
+                          child: Text(widget.auth.email ?? ''),
+                        ),
+                        const PopupMenuItem(
+                          key: Key('logout'),
+                          value: 'logout',
+                          child: Text('Log out'),
+                        ),
+                      ],
+                    ),
+                  Expanded(child: ios ? _iosSearch() : _materialSearch()),
+                  if (_asking && ios) ...[
+                    const SizedBox(width: 8),
+                    const CupertinoActivityIndicator(),
+                  ],
+                  const SizedBox(width: 4),
+                  if (ios)
+                    CupertinoButton(
+                      key: const Key('filter'),
+                      padding: EdgeInsets.zero,
+                      onPressed: _library == null ? null : _openFilters,
+                      child: Badge(
+                        isLabelVisible: _filter.activeCount > 0,
+                        label: Text('${_filter.activeCount}'),
+                        child: const Icon(
+                          CupertinoIcons.slider_horizontal_3,
+                          size: 24,
                         ),
                       ),
+                    )
+                  else
+                    IconButton(
+                      key: const Key('filter'),
+                      tooltip: 'Filters',
+                      onPressed: _library == null ? null : _openFilters,
+                      icon: Badge(
+                        isLabelVisible: _filter.activeCount > 0,
+                        label: Text('${_filter.activeCount}'),
+                        child: const Icon(Icons.tune),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    key: const Key('filter'),
-                    tooltip: 'Filters',
-                    onPressed: _library == null ? null : _openFilters,
-                    icon: Badge(
-                      isLabelVisible: _filter.activeCount > 0,
-                      label: Text('${_filter.activeCount}'),
-                      child: const Icon(Icons.tune),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -355,24 +434,42 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
             Expanded(child: _body(theme, visible, selected, missingLocation)),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: SegmentedButton<OrganizerView>(
-                segments: const [
-                  ButtonSegment(
-                    value: OrganizerView.map,
-                    icon: Icon(Icons.map_outlined),
-                    label: Text('Map'),
-                  ),
-                  ButtonSegment(
-                    value: OrganizerView.list,
-                    icon: Icon(Icons.view_list),
-                    label: Text('List'),
-                  ),
-                ],
-                selected: {_view},
-                onSelectionChanged: (selected) {
-                  setState(() => _view = selected.first);
-                },
-              ),
+              child: ios
+                  ? CupertinoSlidingSegmentedControl<OrganizerView>(
+                      groupValue: _view,
+                      children: const {
+                        OrganizerView.map: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text('Map'),
+                        ),
+                        OrganizerView.list: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text('List'),
+                        ),
+                      },
+                      onValueChanged: (view) {
+                        if (view == null) return;
+                        setState(() => _view = view);
+                      },
+                    )
+                  : SegmentedButton<OrganizerView>(
+                      segments: const [
+                        ButtonSegment(
+                          value: OrganizerView.map,
+                          icon: Icon(Icons.map_outlined),
+                          label: Text('Map'),
+                        ),
+                        ButtonSegment(
+                          value: OrganizerView.list,
+                          icon: Icon(Icons.view_list),
+                          label: Text('List'),
+                        ),
+                      ],
+                      selected: {_view},
+                      onSelectionChanged: (selected) {
+                        setState(() => _view = selected.first);
+                      },
+                    ),
             ),
           ],
         ),
@@ -386,14 +483,21 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
     Pin? selected,
     int missingLocation,
   ) {
+    final ios = cupertinoPlatform(context);
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: ios
+            ? const CupertinoActivityIndicator()
+            : const CircularProgressIndicator(),
+      );
     }
     if (_error != null) {
       return _Message(
         title: 'Could not load your places',
         body: _error!,
-        action: TextButton(onPressed: _load, child: const Text('Try again')),
+        action: ios
+            ? CupertinoButton(onPressed: _load, child: const Text('Try again'))
+            : TextButton(onPressed: _load, child: const Text('Try again')),
       );
     }
     final library = _library!;
@@ -407,16 +511,15 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
       return _Message(
         title: 'Nothing matches',
         body: 'Try a different search, or clear the filters.',
-        action: TextButton(
-          onPressed: () {
-            _search.clear();
-            setState(() {
-              _filter = const PinFilter();
-              _summary = null;
-            });
-          },
-          child: const Text('Clear filters'),
-        ),
+        action: cupertinoPlatform(context)
+            ? CupertinoButton(
+                onPressed: _clearSearch,
+                child: const Text('Clear filters'),
+              )
+            : TextButton(
+                onPressed: _clearSearch,
+                child: const Text('Clear filters'),
+              ),
       );
     }
 
@@ -510,6 +613,7 @@ class _PinCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ios = cupertinoPlatform(context);
     final subtitle = pin.needsLocation
         ? 'Needs a location'
         : [
@@ -519,10 +623,12 @@ class _PinCard extends StatelessWidget {
 
     return Material(
       key: Key('pin-${pin.id}'),
-      color: selected
+      color: ios
+          ? (selected ? const Color(0xFFE5F2EB) : const Color(0xFFFFFFFF))
+          : selected
           ? theme.colorScheme.primaryContainer
           : theme.colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(ios ? 12 : 20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
@@ -569,11 +675,24 @@ class _PinCard extends StatelessWidget {
               ],
               if (onNavigate != null) ...[
                 const SizedBox(height: 12),
-                FilledButton.icon(
-                  key: Key('navigate-${pin.id}'),
-                  onPressed: onNavigate,
-                  icon: const Icon(Icons.navigation),
-                  label: const Text('Navigate'),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ios
+                      ? CupertinoButton.filled(
+                          key: Key('navigate-${pin.id}'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          onPressed: onNavigate,
+                          child: const Text('Navigate'),
+                        )
+                      : FilledButton.icon(
+                          key: Key('navigate-${pin.id}'),
+                          onPressed: onNavigate,
+                          icon: const Icon(Icons.navigation),
+                          label: const Text('Navigate'),
+                        ),
                 ),
               ],
             ],
@@ -602,6 +721,7 @@ class _PreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ios = cupertinoPlatform(context);
     final note = pin.notes.trim();
     final subtitle = [
       if (pin.needsLocation) 'Needs a location',
@@ -609,10 +729,10 @@ class _PreviewCard extends StatelessWidget {
       if (distance != null) formatDistance(distance!),
     ].join(' · ');
     return Material(
-      elevation: 6,
+      elevation: ios ? 0 : 6,
       shadowColor: theme.colorScheme.shadow.withValues(alpha: 0.2),
-      borderRadius: BorderRadius.circular(24),
-      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(ios ? 14 : 24),
+      color: ios ? const Color(0xFFFFFFFF) : theme.colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
         child: Column(
@@ -658,17 +778,38 @@ class _PreviewCard extends StatelessWidget {
             Row(
               children: [
                 if (onNavigate != null)
-                  FilledButton.icon(
-                    onPressed: onNavigate,
-                    icon: const Icon(Icons.navigation),
-                    label: const Text('Navigate'),
-                  ),
+                  ios
+                      ? CupertinoButton.filled(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          onPressed: onNavigate,
+                          child: const Text('Navigate'),
+                        )
+                      : FilledButton.icon(
+                          onPressed: onNavigate,
+                          icon: const Icon(Icons.navigation),
+                          label: const Text('Navigate'),
+                        ),
                 if (onMaps != null) ...[
                   const SizedBox(width: 8),
-                  TextButton(onPressed: onMaps, child: const Text('Open')),
+                  ios
+                      ? CupertinoButton(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          onPressed: onMaps,
+                          child: const Text('Open'),
+                        )
+                      : TextButton(onPressed: onMaps, child: const Text('Open')),
                 ],
                 const Spacer(),
-                TextButton(onPressed: onOpen, child: const Text('Edit')),
+                ios
+                    ? CupertinoButton(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        onPressed: onOpen,
+                        child: const Text('Edit'),
+                      )
+                    : TextButton(onPressed: onOpen, child: const Text('Edit')),
               ],
             ),
           ],

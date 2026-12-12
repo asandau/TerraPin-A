@@ -1,16 +1,21 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoButton, CupertinoSwitch;
 import 'package:material_ui/material_ui.dart';
 import 'package:terrapin/pins/pin_filters.dart';
 import 'package:terrapin/pins/pin_models.dart';
+import 'package:terrapin/ui/ios_chrome.dart';
 
 Future<PinFilter?> showPinFilters({
   required BuildContext context,
   required PinFilter current,
   required List<PinTag> tags,
 }) {
+  final ios = cupertinoPlatform(context);
   return showModalBottomSheet<PinFilter>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    backgroundColor: ios ? const Color(0xFFFFFFFF) : null,
     builder: (context) {
       return _FilterSheet(current: current, tags: tags);
     },
@@ -188,16 +193,33 @@ class _FilterSheetState extends State<_FilterSheet> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    TextButton(
-                      onPressed: () =>
-                          setState(() => _filter = const PinFilter()),
-                      child: const Text('Clear'),
-                    ),
-                    const Spacer(),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(context, _filter),
-                      child: const Text('Show places'),
-                    ),
+                    if (cupertinoPlatform(context)) ...[
+                      CupertinoButton(
+                        onPressed: () =>
+                            setState(() => _filter = const PinFilter()),
+                        child: const Text('Clear'),
+                      ),
+                      const Spacer(),
+                      CupertinoButton.filled(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        onPressed: () => Navigator.pop(context, _filter),
+                        child: const Text('Show places'),
+                      ),
+                    ] else ...[
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _filter = const PinFilter()),
+                        child: const Text('Clear'),
+                      ),
+                      const Spacer(),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, _filter),
+                        child: const Text('Show places'),
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -366,6 +388,29 @@ class _SwitchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (cupertinoPlatform(context)) {
+      return Material(
+        color: const Color(0xFFFFFFFF),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleMedium),
+                    Text(subtitle, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              CupertinoSwitch(value: value, onChanged: onChanged),
+            ],
+          ),
+        ),
+      );
+    }
     return Material(
       color: theme.colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(16),

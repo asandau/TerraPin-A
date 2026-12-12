@@ -1,4 +1,13 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show
+        CupertinoAlertDialog,
+        CupertinoButton,
+        CupertinoDialogAction,
+        CupertinoIcons,
+        CupertinoTextField,
+        showCupertinoDialog;
 import 'package:material_ui/material_ui.dart';
+import 'package:terrapin/ui/ios_chrome.dart';
 import 'package:terrapin/pins/filter_sheet.dart';
 import 'package:terrapin/pins/maps_links.dart';
 import 'package:terrapin/pins/pin_directory.dart';
@@ -119,10 +128,16 @@ class _PinEditScreenState extends State<PinEditScreen> {
   }
 
   Future<void> _addList() async {
-    final created = await showDialog<NewList>(
-      context: context,
-      builder: (context) => _NewListDialog(lists: widget.library.lists),
-    );
+    final dialog = _NewListDialog(lists: widget.library.lists);
+    final created = cupertinoPlatform(context)
+        ? await showCupertinoDialog<NewList>(
+            context: context,
+            builder: (context) => dialog,
+          )
+        : await showDialog<NewList>(
+            context: context,
+            builder: (context) => dialog,
+          );
     if (created == null) return;
     setState(() => _newLists.add(created));
   }
@@ -158,6 +173,7 @@ class _PinEditScreenState extends State<PinEditScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ios = cupertinoPlatform(context);
     final pin = widget.pin;
     final lists =
         widget.library.lists.where((list) => list.archivedAt == null).toList()
@@ -174,11 +190,17 @@ class _PinEditScreenState extends State<PinEditScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: FilledButton(
-            key: const Key('save-pin'),
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Saving' : 'Save'),
-          ),
+          child: ios
+              ? CupertinoButton.filled(
+                  key: const Key('save-pin'),
+                  onPressed: _saving ? null : _save,
+                  child: Text(_saving ? 'Saving' : 'Save'),
+                )
+              : FilledButton(
+                  key: const Key('save-pin'),
+                  onPressed: _saving ? null : _save,
+                  child: Text(_saving ? 'Saving' : 'Save'),
+                ),
         ),
       ),
       body: ListView(
@@ -217,19 +239,33 @@ class _PinEditScreenState extends State<PinEditScreen> {
           Row(
             children: [
               for (var star = 1; star <= 5; star++)
-                IconButton(
-                  key: Key('star-$star'),
-                  tooltip: '$star',
-                  onPressed: () => setState(() {
-                    _rating = _rating == star ? null : star;
-                  }),
-                  icon: Icon(
-                    _rating != null && star <= _rating!
-                        ? Icons.star
-                        : Icons.star_border,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
+                ios
+                    ? CupertinoButton(
+                        key: Key('star-$star'),
+                        padding: EdgeInsets.zero,
+                        onPressed: () => setState(() {
+                          _rating = _rating == star ? null : star;
+                        }),
+                        child: Icon(
+                          _rating != null && star <= _rating!
+                              ? CupertinoIcons.star_fill
+                              : CupertinoIcons.star,
+                          color: theme.colorScheme.primary,
+                        ),
+                      )
+                    : IconButton(
+                        key: Key('star-$star'),
+                        tooltip: '$star',
+                        onPressed: () => setState(() {
+                          _rating = _rating == star ? null : star;
+                        }),
+                        icon: Icon(
+                          _rating != null && star <= _rating!
+                              ? Icons.star
+                              : Icons.star_border,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
             ],
           ),
           const SizedBox(height: 8),
@@ -469,11 +505,67 @@ class _NewListDialogState extends State<_NewListDialog> {
     );
   }
 
+  String _parentLabel(List<PinList> parents) {
+    if (_parentId == null) return 'Inside a list: Top level';
+    final parent = parents.where((list) => list.id == _parentId);
+    if (parent.isEmpty) return 'Inside a list: Top level';
+    return 'Inside a list: ${parent.first.icon}  ${parent.first.name}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final parents = widget.lists
         .where((list) => list.archivedAt == null && !list.isSublist)
         .toList();
+    if (cupertinoPlatform(context)) {
+      return CupertinoAlertDialog(
+        title: const Text('New list'),
+        content: Column(
+          children: [
+            const SizedBox(height: 8),
+            CupertinoTextField(
+              controller: _name,
+              autofocus: true,
+              placeholder: 'Name',
+              textCapitalization: TextCapitalization.words,
+              onSubmitted: (_) => _submit(),
+            ),
+            const SizedBox(height: 8),
+            CupertinoTextField(
+              controller: _icon,
+              placeholder: 'Emoji',
+            ),
+            if (parents.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              CupertinoButton(
+                padding: EdgeInsets.zero,
+                onPressed: () {
+                  final ids = [null, ...parents.map((list) => list.id)];
+                  final index = ids.indexOf(_parentId);
+                  setState(() => _parentId = ids[(index + 1) % ids.length]);
+                },
+                child: Text(_parentLabel(parents)),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!),
+            ],
+          ],
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: _submit,
+            child: const Text('Add'),
+          ),
+        ],
+      );
+    }
     return AlertDialog(
       title: const Text('New list'),
       content: Column(
