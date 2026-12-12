@@ -63,6 +63,8 @@ Inside a column, that person picks the order. Across columns, nothing waits.
 
 **Together. S. A writes the migration. B reviews it the same day.**
 
+The model to migrate is [data-model.md](data-model.md). It keeps the fields from the sketch below and replaces the single-user table with shared `places` and tenant-scoped `pins`. Where this section and that document disagree, the data model document wins.
+
 One Postgres database. PostGIS is enabled. `needsLocation` is not a column: it is true when latitude or longitude is null.
 
 ### `lists`
