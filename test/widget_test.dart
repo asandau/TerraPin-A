@@ -3,15 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:terrapin/auth/auth_backend.dart';
 import 'package:terrapin/auth/auth_store.dart';
 import 'package:terrapin/main.dart';
+import 'package:terrapin/pins/pin_directory.dart';
+import 'package:terrapin/pins/pin_models.dart';
 
 void main() {
   testWidgets('register, see hello world, then log out', (tester) async {
     final auth = AuthStore(_FakeAuth());
 
-    await tester.pumpWidget(TerraPinApp(auth: auth));
+    await tester.pumpWidget(TerraPinApp(auth: auth, pins: _EmptyPins()));
 
     expect(find.text('Log in'), findsWidgets);
-    expect(find.text('Hello world'), findsNothing);
+    expect(find.text('No places yet'), findsNothing);
 
     await tester.tap(find.byKey(const Key('toggle-mode')));
     await tester.pump();
@@ -22,14 +24,17 @@ void main() {
     await tester.tap(find.byKey(const Key('submit')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Hello world'), findsOneWidget);
+    expect(find.text('No places yet'), findsOneWidget);
+    expect(find.text('ada@example.com'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('account-menu')));
+    await tester.pumpAndSettle();
     expect(find.text('ada@example.com'), findsOneWidget);
-    expect(find.text('Personal workspace'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('logout')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Hello world'), findsNothing);
+    expect(find.text('No places yet'), findsNothing);
     expect(find.text('Log in'), findsWidgets);
   });
 }
@@ -65,4 +70,12 @@ class _FakeAuth extends AuthBackend {
 
   @override
   Future<String?> workspaceLabel() async => 'Personal workspace';
+}
+
+class _EmptyPins implements PinDirectory {
+  @override
+  Future<Library> load() async => Library.empty;
+
+  @override
+  Future<void> save(PinUpdate update) async {}
 }

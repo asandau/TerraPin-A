@@ -1,0 +1,169 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:terrapin/auth/auth_backend.dart';
+import 'package:terrapin/auth/auth_store.dart';
+import 'package:terrapin/pins/organizer_screen.dart';
+import 'package:terrapin/pins/pin_directory.dart';
+import 'package:terrapin/pins/pin_models.dart';
+
+void main() {
+  testWidgets('search narrows the list and edit shows the note', (
+    tester,
+  ) async {
+    final auth = AuthStore(_QuietAuth());
+    final pins = _MemoryPins();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrganizerScreen(
+          auth: auth,
+          directory: pins,
+          initialView: OrganizerView.list,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cafe'), findsOneWidget);
+    expect(find.text('Park'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('search')), 'window');
+    await tester.pump();
+
+    expect(find.text('Cafe'), findsOneWidget);
+    expect(find.text('Park'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('pin-cafe')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('window seat'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('save-pin')));
+    await tester.pumpAndSettle();
+
+    expect(pins.saved?.pinId, 'cafe');
+    expect(pins.saved?.notes, 'window seat');
+  });
+
+  testWidgets('filters offer tags, sliders, and status, not sharing lists', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrganizerScreen(
+          auth: AuthStore(_QuietAuth()),
+          directory: _MemoryPins(),
+          initialView: OrganizerView.list,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('filter')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tags'), findsOneWidget);
+    expect(find.text('# quiet'), findsOneWidget);
+    expect(find.text('Sharing'), findsNothing);
+    expect(find.text('Cafes'), findsNothing);
+    expect(find.byType(Slider), findsNWidgets(2));
+
+    await tester.scrollUntilVisible(
+      find.text('Visited'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Want to go'), findsOneWidget);
+    expect(find.text('Visited'), findsOneWidget);
+    expect(find.text('Favorite'), findsOneWidget);
+    expect(find.text('🚩'), findsWidgets);
+    expect(find.text('✅'), findsOneWidget);
+    expect(find.text('❤️'), findsOneWidget);
+  });
+}
+
+class _QuietAuth extends AuthBackend {
+  @override
+  String? get email => 'ada@example.com';
+
+  @override
+  bool get isLoggedIn => true;
+
+  @override
+  Future<AuthResult> register(String email, String password) async =>
+      const AuthResult.ok();
+
+  @override
+  Future<AuthResult> login(String email, String password) async =>
+      const AuthResult.ok();
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<String?> workspaceLabel() async => null;
+}
+
+class _MemoryPins implements PinDirectory {
+  PinUpdate? saved;
+
+  @override
+  Future<Library> load() async {
+    return Library(
+      tenantId: 'tenant',
+      lists: const [
+        PinList(
+          id: 'cafes',
+          name: 'Cafes',
+          icon: '☕',
+          parentId: null,
+          archivedAt: null,
+        ),
+      ],
+      tags: const [
+        PinTag(id: 'quiet', name: 'quiet', slug: 'quiet', color: null),
+      ],
+      pins: [
+        _sample('cafe', 'Cafe', 'window seat'),
+        _sample('park', 'Park', 'long walk'),
+      ],
+    );
+  }
+
+  @override
+  Future<void> save(PinUpdate update) async {
+    saved = update;
+  }
+}
+
+Pin _sample(String id, String name, String notes) {
+  return Pin(
+    id: id,
+    customName: null,
+    notes: notes,
+    visitStatus: 'want_to_go',
+    rating: 4,
+    visitedAt: null,
+    source: 'manual',
+    sourceUrl: null,
+    importStatus: 'enriched',
+    createdAt: DateTime.utc(2026, 1, 2),
+    archivedAt: null,
+    place: PlaceSummary(
+      id: 'place-$id',
+      name: name,
+      latitude: 52.5,
+      longitude: 13.4,
+      formattedAddress: 'Berlin',
+      city: 'Berlin',
+      primaryCategory: null,
+    ),
+    lists: const [],
+    tags: id == 'cafe'
+        ? const [
+            PinTag(id: 'window', name: 'window', slug: 'window', color: null),
+          ]
+        : const [],
+  );
+}

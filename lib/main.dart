@@ -3,6 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:terrapin/auth/auth_store.dart';
 import 'package:terrapin/auth/supabase_auth.dart';
 import 'package:terrapin/config/supabase_config.dart';
+import 'package:terrapin/pins/organizer_screen.dart';
+import 'package:terrapin/pins/pin_directory.dart';
+import 'package:terrapin/pins/supabase_pin_directory.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -10,14 +13,16 @@ Future<void> main() async {
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
   );
-  final auth = AuthStore(SupabaseAuth(Supabase.instance.client));
-  runApp(TerraPinApp(auth: auth));
+  final client = Supabase.instance.client;
+  final auth = AuthStore(SupabaseAuth(client));
+  runApp(TerraPinApp(auth: auth, pins: SupabasePinDirectory(client)));
 }
 
 class TerraPinApp extends StatelessWidget {
-  const TerraPinApp({super.key, required this.auth});
+  const TerraPinApp({super.key, required this.auth, required this.pins});
 
   final AuthStore auth;
+  final PinDirectory pins;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +35,9 @@ class TerraPinApp extends StatelessWidget {
       home: ListenableBuilder(
         listenable: auth,
         builder: (context, _) {
-          if (auth.isLoggedIn) return HomeScreen(auth: auth);
+          if (auth.isLoggedIn) {
+            return OrganizerScreen(auth: auth, directory: pins);
+          }
           return AuthScreen(auth: auth);
         },
       ),
@@ -228,84 +235,6 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.auth});
-
-  final AuthStore auth;
-
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  String? _workspace;
-  String? _workspaceError;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadWorkspace();
-  }
-
-  Future<void> _loadWorkspace() async {
-    try {
-      final label = await widget.auth.workspaceLabel();
-      if (!mounted) return;
-      setState(() {
-        _workspace = label;
-        _workspaceError = label == null ? 'Your workspace is missing.' : null;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _workspaceError = 'Could not load your workspace.');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('TerraPin'),
-        actions: [
-          TextButton(
-            key: const Key('logout'),
-            onPressed: widget.auth.logout,
-            child: const Text('Log out'),
-          ),
-        ],
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Hello world',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 8),
-              Text(widget.auth.email ?? ''),
-              if (_workspace != null) ...[
-                const SizedBox(height: 8),
-                Text(_workspace!, key: const Key('workspace')),
-              ],
-              if (_workspaceError != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _workspaceError!,
-                  key: const Key('workspace-error'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-            ],
           ),
         ),
       ),
