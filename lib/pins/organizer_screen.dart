@@ -1,0 +1,670 @@
+import 'package:geolocator/geolocator.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:terrapin/auth/auth_store.dart';
+import 'package:terrapin/pins/filter_sheet.dart';
+import 'package:terrapin/pins/maps_links.dart';
+import 'package:terrapin/pins/pin_directory.dart';
+import 'package:terrapin/pins/pin_edit_screen.dart';
+import 'package:terrapin/pins/pin_filters.dart';
+import 'package:terrapin/pins/pin_map.dart';
+import 'package:terrapin/pins/pin_models.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+enum OrganizerView { map, list }
+
+class OrganizerScreen extends StatefulWidget {
+  const OrganizerScreen({
+    super.key,
+    required this.auth,
+    required this.directory,
+    this.initialView = OrganizerView.map,
+  });
+
+  final AuthStore auth;
+  final PinDirectory directory;
+  final OrganizerView initialView;
+
+  @override
+  State<OrganizerScreen> createState() => _OrganizerScreenState();
+}
+
+class _OrganizerScreenState extends State<OrganizerScreen> {
+  Library? _library;
+  var _loading = true;
+  String? _error;
+  var _filter = const PinFilter();
+  GeoPoint? _origin;
+  String? _selectedId;
+  late OrganizerView _view = widget.initialView;
+  final _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final library = await widget.directory.load();
+      if (!mounted) return;
+      setState(() {
+        _library = library;
+        _loading = false;
+      });
+    } on PinDirectoryException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Could not load your places.';
+      });
+    }
+  }
+
+  List<Pin> get _visible {
+    final library = _library;
+    if (library == null) return const [];
+    return applyPinFilter(library.pins, _filter, origin: _origin);
+  }
+
+  Future<void> _openFilters() async {
+    final library = _library;
+    if (library == null) return;
+    final next = await showPinFilters(
+      context: context,
+      current: _filter,
+      tags: library.tags,
+    );
+    if (next == null || !mounted) return;
+    if (next.radiusMeters != null &&
+        (_origin == null || next.radiusMeters != _filter.radiusMeters)) {
+      final origin = await _currentLocation();
+      if (!mounted) return;
+      if (origin == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Location is off, so distance stays unused.'),
+          ),
+        );
+        setState(() {
+          _filter = next.copyWith(clearRadius: true);
+        });
+        return;
+      }
+      setState(() {
+        _origin = origin;
+        _filter = next;
+      });
+      return;
+    }
+    setState(() => _filter = next);
+  }
+
+  Future<GeoPoint?> _currentLocation() async {
+    final service = await Geolocator.isLocationServiceEnabled();
+    if (!service) return null;
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      return null;
+    }
+    try {
+      final position = await Geolocator.getCurrentPosition();
+      return GeoPoint(position.latitude, position.longitude);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _openPin(Pin pin) async {
+    final library = _library;
+    if (library == null) return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => PinEditScreen(
+          pin: pin,
+          library: library,
+          onSave: widget.directory.save,
+        ),
+      ),
+    );
+    if (saved == true) _load();
+  }
+
+  Future<void> _openMaps(Uri? uri) async {
+    if (uri == null) return;
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open Google Maps.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final visible = _visible;
+    final selected = visible.cast<Pin?>().firstWhere(
+      (pin) => pin!.id == _selectedId,
+      orElse: () => null,
+    );
+    final missingLocation = visible.where((pin) => pin.needsLocation).length;
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: Row(
+                children: [
+                  PopupMenuButton<String>(
+                    key: const Key('account-menu'),
+                    tooltip: 'Account',
+                    icon: const Icon(Icons.account_circle_outlined),
+                    onSelected: (value) {
+                      if (value == 'logout') widget.auth.logout();
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        enabled: false,
+                        child: Text(widget.auth.email ?? ''),
+                      ),
+                      const PopupMenuItem(
+                        key: Key('logout'),
+                        value: 'logout',
+                        child: Text('Log out'),
+                      ),
+                    ],
+                  ),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('search'),
+                      controller: _search,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (value) => setState(() {
+                        _filter = _filter.copyWith(query: value);
+                      }),
+                      decoration: InputDecoration(
+                        hintText: 'Search tags or names',
+                        isDense: true,
+                        filled: true,
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _search.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                onPressed: () {
+                                  _search.clear();
+                                  setState(() {
+                                    _filter = _filter.copyWith(query: '');
+                                  });
+                                },
+                                icon: const Icon(Icons.close),
+                              ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(28),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    key: const Key('filter'),
+                    tooltip: 'Filters',
+                    onPressed: _library == null ? null : _openFilters,
+                    icon: Badge(
+                      isLabelVisible: _filter.activeCount > 0,
+                      label: Text('${_filter.activeCount}'),
+                      child: const Icon(Icons.tune),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: _body(theme, visible, selected, missingLocation)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: SegmentedButton<OrganizerView>(
+                segments: const [
+                  ButtonSegment(
+                    value: OrganizerView.map,
+                    icon: Icon(Icons.map_outlined),
+                    label: Text('Map'),
+                  ),
+                  ButtonSegment(
+                    value: OrganizerView.list,
+                    icon: Icon(Icons.view_list),
+                    label: Text('List'),
+                  ),
+                ],
+                selected: {_view},
+                onSelectionChanged: (selected) {
+                  setState(() => _view = selected.first);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _body(
+    ThemeData theme,
+    List<Pin> visible,
+    Pin? selected,
+    int missingLocation,
+  ) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return _Message(
+        title: 'Could not load your places',
+        body: _error!,
+        action: TextButton(onPressed: _load, child: const Text('Try again')),
+      );
+    }
+    final library = _library!;
+    if (library.pins.isEmpty) {
+      return const _Message(
+        title: 'No places yet',
+        body: 'Places you save show up here, on the map and in the list.',
+      );
+    }
+    if (visible.isEmpty) {
+      return _Message(
+        title: 'Nothing matches',
+        body: 'Try a different search, or clear the filters.',
+        action: TextButton(
+          onPressed: () {
+            _search.clear();
+            setState(() => _filter = const PinFilter());
+          },
+          child: const Text('Clear filters'),
+        ),
+      );
+    }
+
+    if (_view == OrganizerView.list) {
+      return ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        itemCount: visible.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final pin = visible[index];
+          return _PinCard(
+            pin: pin,
+            distance: distanceToPin(pin, _origin),
+            selected: pin.id == _selectedId,
+            onTap: () => _openPin(pin),
+          );
+        },
+      );
+    }
+
+    return Stack(
+      children: [
+        PinMap(
+          pins: visible,
+          selectedId: selected?.id,
+          onSelect: (id) => setState(() => _selectedId = id),
+        ),
+        if (missingLocation > 0)
+          Positioned(
+            left: 16,
+            right: 16,
+            top: 8,
+            child: Material(
+              elevation: 1,
+              borderRadius: BorderRadius.circular(12),
+              color: theme.colorScheme.surfaceContainerHigh,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Text(
+                  missingLocation == 1
+                      ? '1 place needs a location and is only in the list.'
+                      : '$missingLocation places need a location and are only in the list.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ),
+          ),
+        if (selected != null)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 8,
+            child: _PreviewCard(
+              pin: selected,
+              distance: distanceToPin(selected, _origin),
+              onOpen: () => _openPin(selected),
+              onNavigate: selected.needsLocation
+                  ? null
+                  : () => _openMaps(navigateUri(selected, 'walking')),
+              onMaps: openInMapsUri(selected) == null
+                  ? null
+                  : () => _openMaps(openInMapsUri(selected)),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PinCard extends StatelessWidget {
+  const _PinCard({
+    required this.pin,
+    required this.distance,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Pin pin;
+  final double? distance;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final subtitle = pin.needsLocation
+        ? 'Needs a location'
+        : [
+            if (pin.address != null) pin.address!,
+            if (distance != null) formatDistance(distance!),
+          ].join(' · ');
+
+    return Material(
+      key: Key('pin-${pin.id}'),
+      color: selected
+          ? theme.colorScheme.primaryContainer
+          : theme.colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _StatusBadge(status: pin.visitStatus),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          pin.displayName,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (pin.rating != null) _StarReadout(rating: pin.rating!),
+                ],
+              ),
+              if (pin.tags.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [for (final tag in pin.tags) _TagPill(tag.name)],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PreviewCard extends StatelessWidget {
+  const _PreviewCard({
+    required this.pin,
+    required this.distance,
+    required this.onOpen,
+    required this.onNavigate,
+    required this.onMaps,
+  });
+
+  final Pin pin;
+  final double? distance;
+  final VoidCallback onOpen;
+  final VoidCallback? onNavigate;
+  final VoidCallback? onMaps;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final note = pin.notes.trim();
+    final subtitle = [
+      if (pin.needsLocation) 'Needs a location',
+      if (pin.address != null) pin.address!,
+      if (distance != null) formatDistance(distance!),
+    ].join(' · ');
+    return Material(
+      elevation: 6,
+      shadowColor: theme.colorScheme.shadow.withValues(alpha: 0.2),
+      borderRadius: BorderRadius.circular(24),
+      color: theme.colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _StatusBadge(status: pin.visitStatus),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(pin.displayName, style: theme.textTheme.titleMedium),
+                      if (subtitle.isNotEmpty)
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (pin.rating != null) _StarReadout(rating: pin.rating!),
+              ],
+            ),
+            if (pin.tags.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final tag in pin.tags) _TagPill(tag.name)],
+              ),
+            ],
+            if (note.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(note, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (onNavigate != null)
+                  FilledButton.icon(
+                    onPressed: onNavigate,
+                    icon: const Icon(Icons.navigation),
+                    label: const Text('Navigate'),
+                  ),
+                if (onMaps != null) ...[
+                  const SizedBox(width: 8),
+                  TextButton(onPressed: onMaps, child: const Text('Open')),
+                ],
+                const Spacer(),
+                TextButton(onPressed: onOpen, child: const Text('Edit')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: visitStatusLabel(status),
+      child: Container(
+        width: 52,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            Text(
+              visitStatusEmoji(status),
+              style: const TextStyle(fontSize: 20),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StarReadout extends StatelessWidget {
+  const _StarReadout({required this.rating});
+
+  final int rating;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var star = 1; star <= 5; star++)
+          Icon(
+            star <= rating ? Icons.star : Icons.star_border,
+            size: 14,
+            color: color,
+          ),
+      ],
+    );
+  }
+}
+
+class _TagPill extends StatelessWidget {
+  const _TagPill(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        '#$name',
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSecondaryContainer,
+        ),
+      ),
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({required this.title, required this.body, this.action});
+
+  final String title;
+  final String body;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.place_outlined,
+              size: 48,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: theme.textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              body,
+              style: theme.textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+            if (action != null) ...[const SizedBox(height: 8), action!],
+          ],
+        ),
+      ),
+    );
+  }
+}
