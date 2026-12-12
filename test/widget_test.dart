@@ -1,14 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:terrapin/auth/auth_backend.dart';
 import 'package:terrapin/auth/auth_store.dart';
 import 'package:terrapin/main.dart';
 
 void main() {
   testWidgets('register, see hello world, then log out', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final auth = AuthStore(prefs)..load();
+    final auth = AuthStore(_FakeAuth());
 
     await tester.pumpWidget(TerraPinApp(auth: auth));
 
@@ -26,6 +24,7 @@ void main() {
 
     expect(find.text('Hello world'), findsOneWidget);
     expect(find.text('ada@example.com'), findsOneWidget);
+    expect(find.text('Personal workspace'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('logout')));
     await tester.pumpAndSettle();
@@ -33,4 +32,37 @@ void main() {
     expect(find.text('Hello world'), findsNothing);
     expect(find.text('Log in'), findsWidgets);
   });
+}
+
+class _FakeAuth extends AuthBackend {
+  String? _email;
+
+  @override
+  String? get email => _email;
+
+  @override
+  bool get isLoggedIn => _email != null;
+
+  @override
+  Future<AuthResult> register(String email, String password) async {
+    _email = email.trim().toLowerCase();
+    notifyListeners();
+    return const AuthResult.ok();
+  }
+
+  @override
+  Future<AuthResult> login(String email, String password) async {
+    _email = email.trim().toLowerCase();
+    notifyListeners();
+    return const AuthResult.ok();
+  }
+
+  @override
+  Future<void> logout() async {
+    _email = null;
+    notifyListeners();
+  }
+
+  @override
+  Future<String?> workspaceLabel() async => 'Personal workspace';
 }

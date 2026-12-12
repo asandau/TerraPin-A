@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:terrapin/auth/auth_store.dart';
+import 'package:terrapin/auth/supabase_auth.dart';
 import 'package:terrapin/config/supabase_config.dart';
 
 Future<void> main() async {
@@ -10,8 +10,7 @@ Future<void> main() async {
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
   );
-  final prefs = await SharedPreferences.getInstance();
-  final auth = AuthStore(prefs)..load();
+  final auth = AuthStore(SupabaseAuth(Supabase.instance.client));
   runApp(TerraPinApp(auth: auth));
 }
 
@@ -58,6 +57,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _busy = false;
   bool _obscure = true;
   String? _error;
+  String? _notice;
 
   @override
   void dispose() {
@@ -72,16 +72,18 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _notice = null;
     });
 
-    final error = _registering
+    final result = _registering
         ? await widget.auth.register(_email.text, _password.text)
         : await widget.auth.login(_email.text, _password.text);
 
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _error = error;
+      _error = result.error;
+      _notice = result.notice;
     });
   }
 
@@ -119,9 +121,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       validator: (value) {
                         final email = value?.trim() ?? '';
-                        if (!RegExp(
-                          r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                        ).hasMatch(email)) {
+                        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                            .hasMatch(email)) {
                           return 'Enter a valid email.';
                         }
                         return null;
@@ -187,6 +188,14 @@ class _AuthScreenState extends State<AuthScreen> {
                         style: TextStyle(color: theme.colorScheme.error),
                       ),
                     ],
+                    if (_notice != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _notice!,
+                        key: const Key('auth-notice'),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ],
                     const SizedBox(height: 20),
                     FilledButton(
                       key: const Key('submit'),
@@ -207,18 +216,13 @@ class _AuthScreenState extends State<AuthScreen> {
                           : () => setState(() {
                               _registering = !_registering;
                               _error = null;
+                              _notice = null;
                             }),
                       child: Text(
                         _registering
                             ? 'Already have an account? Log in'
                             : 'Need an account? Create one',
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Accounts stay on this device for now.',
-                      style: theme.textTheme.bodySmall,
-                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),
@@ -231,10 +235,38 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 }
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.auth});
 
   final AuthStore auth;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  String? _workspace;
+  String? _workspaceError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWorkspace();
+  }
+
+  Future<void> _loadWorkspace() async {
+    try {
+      final label = await widget.auth.workspaceLabel();
+      if (!mounted) return;
+      setState(() {
+        _workspace = label;
+        _workspaceError = label == null ? 'Your workspace is missing.' : null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _workspaceError = 'Could not load your workspace.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -244,7 +276,7 @@ class HomeScreen extends StatelessWidget {
         actions: [
           TextButton(
             key: const Key('logout'),
-            onPressed: auth.logout,
+            onPressed: widget.auth.logout,
             child: const Text('Log out'),
           ),
         ],
@@ -260,7 +292,19 @@ class HomeScreen extends StatelessWidget {
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 8),
-              Text(auth.email ?? ''),
+              Text(widget.auth.email ?? ''),
+              if (_workspace != null) ...[
+                const SizedBox(height: 8),
+                Text(_workspace!, key: const Key('workspace')),
+              ],
+              if (_workspaceError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _workspaceError!,
+                  key: const Key('workspace-error'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
             ],
           ),
         ),

@@ -10,7 +10,7 @@ Column names are `snake_case`. The HTTP API in the plan stays `camelCase` (`maps
 
 Every account gets a personal workspace at signup. A later team workspace uses the same tables. There is no second schema for "just me".
 
-The current app already registers and logs in with an email (`lib/auth/auth_store.dart`). The email is trimmed and stored in lower case. That is the `users.email` key. On signup the server creates:
+Signup goes through Supabase Auth (`lib/auth/supabase_auth.dart`). Email confirmation is off for the prototype, so signup returns a session and no confirmation email is sent. The password stays in `auth.users`. `public.users` has no credential columns, and `public.users.id` is the same id as `auth.users.id`. The email is trimmed and stored in lower case. A trigger on `auth.users` creates:
 
 1. A `users` row.
 2. A `tenants` row with `type = personal`. The name is the email until the person sets a display name.
@@ -99,7 +99,7 @@ The account. Matches the email login already in the app.
 
 | Column | Type | Null | Constraints | Purpose |
 | --- | --- | --- | --- | --- |
-| id | uuid | no | Primary key | Account id |
+| id | uuid | no | Primary key. Same value as `auth.users.id` | Account id |
 | email | text | no | Unique. Stored trimmed and lowercased | Login id. The same address cannot register twice |
 | display_name | text | yes | | Empty until the person sets one. The app does not ask for it yet |
 | created_at | timestamptz | no | | When the account was created |
@@ -307,7 +307,7 @@ From [plan.md](plan.md), [basic-idea.md](basic-idea.md), and [technical-approach
 | Takeout file name becomes a list | A top-level `lists` row |
 | Second import keeps notes, rating, tags, and list choice | Deduplication rules above |
 | `[0, 0]` needs a location | Stored as null coordinates |
-| Email login | `users.email`, normalized the way `AuthStore` already does it |
+| Email login | `users.email`, trimmed and lowercased. The password lives in Supabase Auth |
 | Do not scrape Maps HTML | Enrichment columns stay null until a Places API refresh |
 
 ### Resolved conflicts
@@ -328,9 +328,10 @@ From [plan.md](plan.md), [basic-idea.md](basic-idea.md), and [technical-approach
 
 **Sublists versus many lists.** The stories ask for sublists. The multi-tenant list model is many-to-many and has no parent. Both stay: `parent_id` is one level deep, and `list_pins` allows a pin on several lists. A sublist is not a separate table.
 
+**Password storage.** Passwords live in Supabase Auth (`auth.users`). `public.users` has no credential columns. Deleting the auth user deletes the profile, and that delete also removes the personal workspace the user owned.
+
 ### Open questions
 
-- **Password storage.** `AuthStore` keeps a salt and a hash in device preferences. This schema has no credential columns. Where the server stores the password hash is still open.
 - **Display name.** Signup in the app collects only an email. `display_name` is nullable until a profile screen exists. The personal tenant's name uses the email until then.
 - **System lists.** `is_system` is in the schema. Whether signup creates a default list, and whether that list can be renamed, is not decided.
 - **Share links with no place id and no CID.** Two people saving the same café from two different short links can create two canonical `places` rows. Matching on `google_place_id` or `google_cid` is specified. Matching on name plus coordinates is not.
