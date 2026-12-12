@@ -6,6 +6,7 @@ import 'package:terrapin/pins/pin_models.dart';
 class PinFilter {
   const PinFilter({
     this.query = '',
+    this.noteQuery = '',
     this.tagIds = const {},
     this.minRating,
     this.radiusMeters,
@@ -15,6 +16,7 @@ class PinFilter {
   });
 
   final String query;
+  final String noteQuery;
   final Set<String> tagIds;
   final double? minRating;
   final double? radiusMeters;
@@ -25,6 +27,7 @@ class PinFilter {
   int get activeCount {
     var count = 0;
     if (tagIds.isNotEmpty) count++;
+    if (noteQuery.trim().isNotEmpty) count++;
     if (minRating != null) count++;
     if (radiusMeters != null) count++;
     if (visitStatus != null) count++;
@@ -35,6 +38,7 @@ class PinFilter {
 
   PinFilter copyWith({
     String? query,
+    String? noteQuery,
     Set<String>? tagIds,
     double? minRating,
     bool clearRating = false,
@@ -47,6 +51,7 @@ class PinFilter {
   }) {
     return PinFilter(
       query: query ?? this.query,
+      noteQuery: noteQuery ?? this.noteQuery,
       tagIds: tagIds ?? this.tagIds,
       minRating: clearRating ? null : (minRating ?? this.minRating),
       radiusMeters: clearRadius ? null : (radiusMeters ?? this.radiusMeters),
@@ -57,10 +62,10 @@ class PinFilter {
   }
 }
 
-const minFilterRadiusMeters = 500.0;
+const minFilterRadiusMeters = 200.0;
 const maxFilterRadiusMeters = 100000.0;
 
-/// Slider position 0 is anywhere. Above that, distance runs from 500 m to 100 km.
+/// Slider position 0 is anywhere. Above that, distance runs from 200 m to 100 km.
 double? radiusMetersFromSlider(double position) {
   if (position <= 0) return null;
   final t = position.clamp(0.0, 1.0);
@@ -90,6 +95,7 @@ String minRatingLabel(double? rating) {
 /// Newest first, or nearest first while a distance filter is on.
 List<Pin> applyPinFilter(List<Pin> pins, PinFilter filter, {GeoPoint? origin}) {
   final query = filter.query.trim().toLowerCase();
+  final noteQuery = filter.noteQuery.trim().toLowerCase();
   final matched = <Pin>[];
 
   for (final pin in pins) {
@@ -107,6 +113,7 @@ List<Pin> applyPinFilter(List<Pin> pins, PinFilter filter, {GeoPoint? origin}) {
       continue;
     }
     if (query.isNotEmpty && !_matchesQuery(pin, query)) continue;
+    if (noteQuery.isNotEmpty && !_matchesNote(pin, noteQuery)) continue;
     if (filter.radiusMeters != null) {
       if (origin == null || pin.needsLocation) continue;
       final meters = distanceMeters(
@@ -170,4 +177,13 @@ bool _matchesQuery(Pin pin, String query) {
   }
   return pin.displayName.toLowerCase().contains(query) ||
       pin.placeName.toLowerCase().contains(query);
+}
+
+bool _matchesNote(Pin pin, String query) {
+  final note = pin.notes.toLowerCase();
+  final words = query
+      .split(RegExp(r'[^a-z0-9]+'))
+      .where((word) => word.length >= 3);
+  if (words.isEmpty) return note.contains(query);
+  return words.every(note.contains);
 }

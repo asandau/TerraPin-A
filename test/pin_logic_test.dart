@@ -31,6 +31,12 @@ void main() {
       ['cafe'],
     );
     expect(applyPinFilter([tagged], const PinFilter(query: 'window')), isEmpty);
+    expect(
+      applyPinFilter([
+        tagged,
+      ], const PinFilter(noteQuery: 'window seat')).map((pin) => pin.id),
+      ['cafe'],
+    );
     expect(applyPinFilter([tagged], const PinFilter(query: 'cafes')), isEmpty);
     expect(
       applyPinFilter([

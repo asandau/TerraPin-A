@@ -1,6 +1,7 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:terrapin/auth/auth_store.dart';
+import 'package:terrapin/pins/grok_filter.dart';
 import 'package:terrapin/pins/filter_sheet.dart';
 import 'package:terrapin/pins/maps_links.dart';
 import 'package:terrapin/pins/pin_directory.dart';
@@ -17,11 +18,13 @@ class OrganizerScreen extends StatefulWidget {
     super.key,
     required this.auth,
     required this.directory,
+    this.questions,
     this.initialView = OrganizerView.map,
   });
 
   final AuthStore auth;
   final PinDirectory directory;
+  final QuestionInterpreter? questions;
   final OrganizerView initialView;
 
   @override
@@ -33,6 +36,8 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
   var _loading = true;
   String? _error;
   var _filter = const PinFilter();
+  String? _summary;
+  var _asking = false;
   GeoPoint? _origin;
   String? _selectedId;
   late OrganizerView _view = widget.initialView;
@@ -83,6 +88,79 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
     return applyPinFilter(library.pins, _filter, origin: _origin);
   }
 
+  QuestionInterpreter get _questions =>
+      widget.questions ?? const LiteralQuestionInterpreter();
+
+  Future<void> _ask() async {
+    final question = _search.text.trim();
+    if (question.isEmpty) {
+      setState(() {
+        _filter = const PinFilter();
+        _summary = null;
+      });
+      return;
+    }
+    final tags = _library?.tags ?? const <PinTag>[];
+    setState(() => _asking = true);
+    try {
+      final asked = await _questions.interpret(question: question, tags: tags);
+      if (!mounted) return;
+      await _useAsked(asked);
+    } on GrokQuestionException catch (error) {
+      if (!mounted) return;
+      final fallback = PinFilter(query: question);
+      setState(() {
+        _asking = false;
+        _filter = fallback;
+        _summary = null;
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _asking = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Grok could not answer just now.')),
+      );
+    }
+  }
+
+  Future<void> _useAsked(AskedFilter asked) async {
+    if (asked.filter.radiusMeters == null) {
+      setState(() {
+        _asking = false;
+        _filter = asked.filter;
+        _summary = asked.summary;
+      });
+      return;
+    }
+    final origin = await _currentLocation();
+    if (!mounted) return;
+    if (origin == null) {
+      setState(() {
+        _asking = false;
+        _origin = null;
+        _filter = asked.filter.copyWith(clearRadius: true);
+        _summary = describeFilter(
+          asked.filter.copyWith(clearRadius: true),
+          _library?.tags ?? const [],
+        );
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Location is off, so distance stays unused.'),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _asking = false;
+      _origin = origin;
+      _filter = asked.filter;
+      _summary = asked.summary;
+    });
+  }
+
   Future<void> _openFilters() async {
     final library = _library;
     if (library == null) return;
@@ -110,10 +188,16 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
       setState(() {
         _origin = origin;
         _filter = next;
+        _summary = describeFilter(next, library.tags);
       });
       return;
     }
-    setState(() => _filter = next);
+    setState(() {
+      _filter = next;
+      _summary = next.activeCount == 0 && next.query.trim().isEmpty
+          ? null
+          : describeFilter(next, library.tags);
+    });
   }
 
   Future<GeoPoint?> _currentLocation() async {
@@ -202,14 +286,24 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
                       key: const Key('search'),
                       controller: _search,
                       textInputAction: TextInputAction.search,
-                      onChanged: (value) => setState(() {
-                        _filter = _filter.copyWith(query: value);
-                      }),
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _ask(),
                       decoration: InputDecoration(
-                        hintText: 'Search tags or names',
+                        hintText: 'Ask, like cafes within a 5 min walk',
                         isDense: true,
                         filled: true,
-                        prefixIcon: const Icon(Icons.search),
+                        prefixIcon: _asking
+                            ? const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              )
+                            : const Icon(Icons.search),
                         suffixIcon: _search.text.isEmpty
                             ? null
                             : IconButton(
@@ -217,7 +311,8 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
                                 onPressed: () {
                                   _search.clear();
                                   setState(() {
-                                    _filter = _filter.copyWith(query: '');
+                                    _filter = const PinFilter();
+                                    _summary = null;
                                   });
                                 },
                                 icon: const Icon(Icons.close),
@@ -243,6 +338,20 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
                 ],
               ),
             ),
+            if (_summary != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _summary!,
+                    key: const Key('ask-summary'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
             Expanded(child: _body(theme, visible, selected, missingLocation)),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -301,7 +410,10 @@ class _OrganizerScreenState extends State<OrganizerScreen> {
         action: TextButton(
           onPressed: () {
             _search.clear();
-            setState(() => _filter = const PinFilter());
+            setState(() {
+              _filter = const PinFilter();
+              _summary = null;
+            });
           },
           child: const Text('Clear filters'),
         ),

@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:terrapin/auth/auth_store.dart';
 import 'package:terrapin/auth/supabase_auth.dart';
 import 'package:terrapin/config/supabase_config.dart';
+import 'package:terrapin/pins/grok_filter.dart';
+import 'package:terrapin/pins/grok_question.dart';
 import 'package:terrapin/pins/organizer_screen.dart';
 import 'package:terrapin/pins/pin_directory.dart';
 import 'package:terrapin/pins/supabase_pin_directory.dart';
@@ -19,10 +21,16 @@ Future<void> main() async {
 }
 
 class TerraPinApp extends StatelessWidget {
-  const TerraPinApp({super.key, required this.auth, required this.pins});
+  const TerraPinApp({
+    super.key,
+    required this.auth,
+    required this.pins,
+    this.questions,
+  });
 
   final AuthStore auth;
   final PinDirectory pins;
+  final QuestionInterpreter? questions;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +44,11 @@ class TerraPinApp extends StatelessWidget {
         listenable: auth,
         builder: (context, _) {
           if (auth.isLoggedIn) {
-            return OrganizerScreen(auth: auth, directory: pins);
+            return OrganizerScreen(
+              auth: auth,
+              directory: pins,
+              questions: questions ?? GrokQuestionInterpreter(),
+            );
           }
           return AuthScreen(auth: auth);
         },

@@ -145,7 +145,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                         },
                       ),
                       Text(
-                        'Anywhere, then from 500 m out to 100 km.',
+                        'Anywhere, then from 200 m out to 100 km.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

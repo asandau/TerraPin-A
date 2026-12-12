@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:terrapin/auth/auth_backend.dart';
 import 'package:terrapin/auth/auth_store.dart';
+import 'package:terrapin/pins/grok_filter.dart';
+import 'package:terrapin/pins/pin_filters.dart';
 import 'package:terrapin/pins/organizer_screen.dart';
 import 'package:terrapin/pins/pin_directory.dart';
 import 'package:terrapin/pins/pin_models.dart';
@@ -28,7 +30,8 @@ void main() {
     expect(find.text('Park'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('search')), 'window');
-    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
 
     expect(find.text('Cafe'), findsOneWidget);
     expect(find.text('Park'), findsNothing);
@@ -81,6 +84,44 @@ void main() {
     expect(find.text('✅'), findsOneWidget);
     expect(find.text('❤️'), findsOneWidget);
   });
+
+  testWidgets('submitting a question applies the filter Grok returns', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrganizerScreen(
+          auth: AuthStore(_QuietAuth()),
+          directory: _MemoryPins(),
+          questions: _QuietAsk(),
+          initialView: OrganizerView.list,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('search')), 'quiet places');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(find.text('quiet · 4 and up'), findsOneWidget);
+    expect(find.text('Cafe'), findsNothing);
+    expect(find.text('Park'), findsNothing);
+    expect(find.text('Nothing matches'), findsOneWidget);
+  });
+}
+
+class _QuietAsk implements QuestionInterpreter {
+  @override
+  Future<AskedFilter> interpret({
+    required String question,
+    required List<PinTag> tags,
+  }) async {
+    return const AskedFilter(
+      filter: PinFilter(tagIds: {'quiet'}, minRating: 4),
+      summary: 'quiet · 4 and up',
+    );
+  }
 }
 
 class _QuietAuth extends AuthBackend {

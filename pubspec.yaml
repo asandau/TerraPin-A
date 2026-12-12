@@ -39,6 +39,7 @@ dependencies:
   maplibre_gl: ^0.28.1
   geolocator: ^14.2.0
   url_launcher: ^6.3.3
+  http: ^1.7.0
 
 dev_dependencies:
   flutter_test:
