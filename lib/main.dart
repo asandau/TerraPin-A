@@ -1,9 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:terrapin/auth/auth_store.dart';
+import 'package:terrapin/config/supabase_config.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    publishableKey: SupabaseConfig.publishableKey,
+  );
   final prefs = await SharedPreferences.getInstance();
   final auth = AuthStore(prefs)..load();
   runApp(TerraPinApp(auth: auth));
