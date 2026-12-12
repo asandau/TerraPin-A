@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TerraPin — pitch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600..800&family=Inter:wght@400;600&display=swap">
+<style>
+:root{--ink:#0A0F1E;--ink2:#121A33;--paper:#F4F1EA;--muted:#A9B1C6;--coral:#FF5B3A;--mint:#3BE0B0;--line:#1E2A4D;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05080F;overflow:hidden;font-family:'Inter',Arial,sans-serif;color:var(--paper)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0}
+.slide{position:absolute;inset:0;padding:128px;display:none;flex-direction:column;background:var(--ink);overflow:hidden}
+.slide.active{display:flex;animation:slidein 600ms ease both}
+h1,h2,h3{font-family:'Inter Tight',Arial,sans-serif;font-weight:800;margin:0;letter-spacing:-0.04em;line-height:1}
+p{margin:0;font-size:26px;line-height:1.4}
+.eyebrow{font-weight:600;font-size:26px;letter-spacing:.18em;text-transform:uppercase;color:var(--coral)}
+.eyebrow.mint{color:var(--mint)}
+.h2{font-size:120px;margin-top:24px}
+.coral{color:var(--coral)}
+.backdrop{position:absolute;left:0;top:0;width:1920px;height:1080px}
+
+/* progress + hint */
+#progress{position:fixed;left:0;bottom:0;height:4px;background:var(--coral);transition:width 500ms var(--ease);z-index:10}
+#hint{position:fixed;right:20px;bottom:16px;font-size:13px;color:#4A5370;z-index:10;transition:opacity 1s}
+#notes{position:fixed;left:0;right:0;bottom:0;max-height:40vh;overflow:auto;background:rgba(10,15,30,.96);border-top:2px solid var(--coral);padding:20px 32px 28px;font-size:18px;line-height:1.5;color:var(--paper);display:none;z-index:20}
+#notes.on{display:block}
+#notes b{color:var(--coral);font-size:13px;letter-spacing:.15em;text-transform:uppercase;display:block;margin-bottom:6px}
+
+/* cover */
+.cover{justify-content:center;background:radial-gradient(circle at 72% 38%,#1C2C5E 0%,#0A0F1E 62%)}
+.cover .title{font-size:260px}
+.cover .tag{font-family:'Inter Tight',Arial,sans-serif;font-weight:600;font-size:64px;line-height:1.1;margin-top:40px;width:1000px;letter-spacing:-0.02em}
+.cover .by{color:var(--muted);margin-top:56px}
+.cover .by b{color:var(--mint)}
+.pin{position:absolute;width:72px;height:96px}
+.pin.big{width:120px;height:160px}
+.ripple{position:absolute;width:160px;height:48px;border:3px solid var(--coral);border-radius:50%;opacity:0}
+.active .ripple{animation:ripple 2.4s ease-out 1.2s infinite}
+
+/* problem: a map drowning in pins */
+.problem{background:#ECE6D9}
+.problem .shade{position:absolute;left:0;right:0;bottom:0;height:640px;background:linear-gradient(to bottom,rgba(10,15,30,0) 0%,rgba(10,15,30,.82) 45%,#0A0F1E 100%);opacity:0}
+.active .shade{animation:shadein 900ms ease 2000ms forwards}
+@keyframes shadein{to{opacity:1}}
+.problem .headline{position:absolute;left:128px;bottom:112px;width:1664px}
+.problem .l1,.problem .l2{font-size:128px}
+.problem .l2{color:var(--coral);margin-top:12px}
+.counter{position:absolute;left:96px;top:80px;background:#FFFFFF;color:#1F2430;border-radius:24px;padding:24px 36px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.counter .clabel{font-size:24px;font-weight:600;color:#5A6172}
+.counter .cnum{font-family:'Inter Tight',Arial,sans-serif;font-weight:800;font-size:88px;line-height:1;letter-spacing:-0.03em;color:#E8453C;font-variant-numeric:tabular-nums;min-width:260px}
+#pinmap use.mp{transform-box:fill-box;transform-origin:50% 100%;opacity:0}
+.active #pinmap use.mp{animation:pindrop 420ms cubic-bezier(.3,1.5,.5,1) forwards}
+@keyframes pindrop{from{opacity:0;transform:translateY(-40px) scale(.3)}to{opacity:1;transform:none}}
+
+/* how */
+.how{background:#0D1427}
+.steps{display:flex;gap:40px;margin-top:88px}
+.step{flex:1;background:var(--ink2);border:2px solid var(--line);border-radius:32px;padding:48px;display:flex;flex-direction:column;gap:24px}
+.step .num{font-family:'Inter Tight',Arial,sans-serif;font-weight:800;font-size:64px;color:var(--coral);line-height:1}
+.step h3{font-size:64px}
+.step .body{color:var(--muted)}
+
+/* ask */
+.ask{padding-bottom:160px;background:radial-gradient(circle at 85% 15%,#0F3B3A 0%,#0A0F1E 55%)}
+.query{margin-top:56px;background:var(--ink2);border:3px solid var(--mint);border-radius:40px;padding:40px 56px;display:flex;align-items:center;gap:32px;box-shadow:0 0 80px rgba(59,224,176,.25)}
+.query .q{font-family:'Inter Tight',Arial,sans-serif;font-weight:600;font-size:48px;line-height:1.2;min-height:58px;letter-spacing:-0.02em}
+.query .mic{font-size:44px}
+.caret{display:inline-block;width:4px;height:48px;background:var(--mint);margin-left:6px;vertical-align:-6px;animation:blink 1s steps(1) infinite}
+.parsed{display:flex;gap:24px;margin-top:48px;align-items:center}
+.pchip{background:#0F2E2B;border:2px solid var(--mint);border-radius:999px;padding:16px 32px;font-size:32px;font-weight:600;color:var(--mint)}
+.arrow{font-size:40px;color:var(--mint);font-weight:600}
+.result{margin-top:48px;display:flex;align-items:center;gap:36px;background:var(--paper);border-radius:32px;padding:32px 48px;width:1240px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.result .emo{font-size:72px;line-height:1}
+.result h3{font-size:44px;color:var(--ink)}
+.result .meta{color:#3E4660}
+.result .go{margin-left:auto;background:var(--coral);color:var(--ink);font-weight:600;border-radius:999px;padding:16px 32px;white-space:nowrap}
+.foot{position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:var(--muted)}
+
+/* future */
+.future{background:#0D1427}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:72px}
+.card{background:var(--ink2);border:2px solid var(--line);border-radius:32px;padding:40px 48px;display:flex;gap:32px;align-items:flex-start}
+.card .emo{font-size:56px;line-height:1}
+.card h3{font-size:44px;line-height:1.05}
+.card .body{color:var(--muted);margin-top:12px}
+.card .body i{color:var(--mint)}
+
+/* close */
+.close{background:var(--coral);color:var(--ink);justify-content:center}
+.close .l1,.close .l2{font-size:168px}
+.close .l2{color:var(--paper);margin-top:8px}
+.close .sig{font-family:'Inter Tight',Arial,sans-serif;font-weight:800;font-size:64px;margin-top:80px;letter-spacing:-0.03em}
+.close .sub{font-size:32px;margin-top:12px}
+
+/* motion: plays every time a slide becomes active */
+.active .rise{animation:rise 900ms var(--ease) both}
+.active .fade{animation:fadein 800ms ease both}
+.active .drop{animation:drop 900ms cubic-bezier(.3,1.6,.5,1) both}
+.active .pop{animation:pop 600ms cubic-bezier(.3,1.6,.5,1) both}
+.fragment{opacity:0;transform:translateY(32px);transition:opacity 500ms ease,transform 600ms var(--ease)}
+.fragment.visible{opacity:1;transform:none}
+.fragment.visible .pchip{animation:pop 600ms cubic-bezier(.3,1.6,.5,1) both}
+@keyframes slidein{from{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(48px)}}
+@keyframes fadein{from{opacity:0}}
+@keyframes drop{from{opacity:0;transform:translateY(-420px)}}
+@keyframes pop{from{opacity:0;transform:scale(.6)}}
+@keyframes ripple{0%{opacity:.9;transform:scale(.3)}100%{opacity:0;transform:scale(1.6)}}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- 1 · COVER -->
+<section class="slide cover">
+<svg class="backdrop" viewBox="0 0 1920 1080" aria-hidden="true"><g fill="none" stroke="#1E2A4D" stroke-width="3"><path d="M960 0 L1040 1080"/><path d="M1200 0 L1180 1080"/><path d="M1460 0 L1520 1080"/><path d="M1720 0 L1690 1080"/><path d="M900 180 L1920 140"/><path d="M880 420 L1920 470"/><path d="M920 700 L1920 660"/><path d="M940 930 L1920 960"/><path d="M1100 300 L1640 820" stroke-dasharray="10 14"/></g><path d="M860 1080 C1100 860 1300 900 1420 700 S1760 380 1920 300" fill="none" stroke="#14315A" stroke-width="44" stroke-linecap="round"/></svg>
+<div class="ripple" style="left:1360px;top:436px"></div>
+<div class="pin big drop" style="left:1380px;top:300px;animation-delay:300ms" data-c="#FF5B3A"></div>
+<div class="pin drop" style="left:1120px;top:520px;animation-delay:450ms" data-c="#3BE0B0"></div>
+<div class="pin drop" style="left:1640px;top:560px;animation-delay:600ms" data-c="#FF5B3A"></div>
+<div class="pin drop" style="left:1540px;top:150px;animation-delay:750ms" data-c="#F4F1EA"></div>
+<div class="pin drop" style="left:1260px;top:780px;animation-delay:900ms" data-c="#FF5B3A"></div>
+<div class="pin drop" style="left:1760px;top:820px;animation-delay:1050ms" data-c="#3BE0B0"></div>
+<div class="pin drop" style="left:1060px;top:200px;animation-delay:1200ms" data-c="#FF5B3A"></div>
+<h1 class="title rise" style="animation-delay:200ms">Terra<span class="coral">Pin</span></h1>
+<p class="tag rise" style="animation-delay:600ms">Every place you love. One sentence away.</p>
+<p class="by fade" style="animation-delay:1000ms">Powered by <b>Grok</b></p>
+<aside>Let it land. Pins drop. Pause one beat. “Hands up if you have a list of saved places on your phone. Keep it up if you’ve ever actually found something in it.” Hands go down. That’s why we built TerraPin.</aside>
+</section>
+
+<!-- 2 · PROBLEM -->
+<section class="slide problem">
+<svg id="pinmap" class="backdrop" viewBox="0 0 1920 1080" aria-label="A city map buried under a thousand saved pins"></svg>
+<div class="shade"></div>
+<div class="counter fade" style="animation-delay:200ms"><p class="clabel">★ Saved places</p><p class="cnum" id="pincount">0</p></div>
+<div class="headline">
+<h2 class="l1 rise" style="animation-delay:2300ms">You save places.</h2>
+<h2 class="l2 rise" style="animation-delay:2900ms">You never find them again.</h2>
+</div>
+<aside>This is my map. [Pins rain down.] Every trip, every friend’s tip, every “we should go there”. A thousand saved places. Now: where was that khao soi place? Which one had the window seat? Exactly. Saving is easy. Finding is broken.</aside>
+</section>
+
+<!-- 3 · HOW -->
+<section class="slide how">
+<p class="eyebrow fade">How it works</p>
+<h2 class="h2 rise" style="animation-delay:100ms">Share. Pin. Find.</h2>
+<div class="steps">
+<div class="step rise" style="animation-delay:300ms"><p class="num">01</p><h3>Share</h3><p class="body">One tap from Google Maps’ share sheet, or paste any link. It’s in, in a second.</p></div>
+<div class="step rise" style="animation-delay:550ms"><p class="num">02</p><h3>Pin it your way</h3><p class="body">Emoji lists and sublists, tags, private notes and your own rating.</p></div>
+<div class="step rise" style="animation-delay:800ms"><p class="num">03</p><h3>See your world</h3><p class="body">Your own map, every pin wearing its list’s emoji. Tap Navigate and go.</p></div>
+</div>
+<aside>Three moves. Share from Google Maps in one tap. Put it on a list, tag it, write yourself a note: “window seat, great for laptops.” And now all your places live on one map that’s yours, not an algorithm’s. When you want to go, one tap hands you back to Maps for the directions. But the real magic is how you find things again.</aside>
+</section>
+
+<!-- 4 · ASK GROK -->
+<section class="slide ask">
+<p class="eyebrow mint fade">Ask Grok</p>
+<h2 class="h2 rise" style="animation-delay:100ms">Just say it.</h2>
+<div class="query rise" style="animation-delay:300ms"><p class="mic">🎙️</p><p class="q" data-type="“Breakfast within a 5-minute walk, with a window seat.”"></p></div>
+<div class="parsed fragment"><p class="arrow">Grok hears →</p><p class="pchip">🍳 Breakfast</p><p class="pchip" style="animation-delay:120ms">🚶 ≤ 400 m</p><p class="pchip" style="animation-delay:240ms">📝 “window seat”</p></div>
+<div class="result fragment"><p class="emo">☕</p><div><h3>Kati Breakfast and Brunch</h3><p class="meta">Your Breakfast list · 4 min walk · your note: “window seat”</p></div><p class="go">Navigate →</p></div>
+<p class="foot fade" style="animation-delay:600ms">Grok structured outputs turn your words into a real filter over your own places. It never makes up a tag.</p>
+<aside>Here’s the moment. I don’t scroll. I don’t remember tags. I just ask. [Click] Grok turns that sentence into a precise filter: my Breakfast tag, 400 meters, which is a 5-minute walk, and the words “window seat” from my own notes. [Click] And there it is: the place I saved months ago, with my own note on it. One tap, and I’m walking. It doesn’t search the internet. It searches my memory.</aside>
+</section>
+
+<!-- 5 · CLOSE -->
+<section class="slide close">
+<h2 class="l1 rise" style="animation-delay:100ms">Stop saving places.</h2>
+<h2 class="l2 rise" style="animation-delay:600ms">Start finding them.</h2>
+<p class="sig fade" style="animation-delay:1100ms">📍 TerraPin</p>
+<p class="sub fade" style="animation-delay:1300ms">Every place you love. One sentence away.</p>
+<aside>Stop saving places. Start finding them. We’re TerraPin. Thank you. [If there’s time: go straight to the live demo, log in as the seed account and ask Grok the breakfast question.]</aside>
+</section>
+
+</div>
+<div id="progress"></div>
+<div id="hint">→ / space next · ← back · F fullscreen · N notes</div>
+<div id="notes"><b>Speaker notes</b><span></span></div>
+
+<script>
+// pins
+const PIN = c => `<svg viewBox="0 0 72 96" width="100%" height="100%"><path d="M36 0C16 0 0 16 0 36c0 26 36 60 36 60s36-34 36-60C72 16 56 0 36 0z" fill="${c}"/><circle cx="36" cy="35" r="14" fill="#0A0F1E"/></svg>`;
+document.querySelectorAll('.pin').forEach(p => p.innerHTML = PIN(p.dataset.c));
+document.querySelectorAll('aside').forEach(a => a.style.display = 'none');
+
+// the crowded map: streets, river, parks, then 1,000 pins
+(function buildMap(){
+  const svg = document.getElementById('pinmap');
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gauss = () => (rnd() + rnd() + rnd() + rnd() - 2) / 2;
+  let h = '<defs><symbol id="mpin" viewBox="0 0 24 32"><path d="M12 1C5.9 1 1 5.9 1 12c0 8.3 11 19 11 19s11-10.7 11-19C23 5.9 18.1 1 12 1z" stroke="#FFFFFF" stroke-width="1.6"/><circle cx="12" cy="12" r="4.2" fill="#FFFFFF"/></symbol></defs>';
+  h += '<rect width="1920" height="1080" fill="#ECE6D9"/>';
+  // parks
+  h += '<g fill="#C9E3BC"><path d="M180 620 h260 v190 h-260z"/><ellipse cx="1500" cy="250" rx="170" ry="110"/><path d="M820 80 l220 20 l-30 170 l-210 -30z"/><ellipse cx="1180" cy="860" rx="140" ry="80"/><path d="M1650 640 h190 v160 h-190z"/></g>';
+  // river
+  h += '<path d="M-40 360 C300 300 520 520 760 470 S1120 260 1340 420 S1700 720 1980 640" fill="none" stroke="#A8CCEA" stroke-width="70" stroke-linecap="round"/>';
+  // minor street grid, slightly rotated
+  h += '<g transform="rotate(-8 960 540)" stroke="#FFFFFF" stroke-width="7">';
+  for (let x = -400; x < 2400; x += 74) h += `<line x1="${x}" y1="-400" x2="${x}" y2="1500"/>`;
+  for (let y = -400; y < 1500; y += 68) h += `<line x1="-400" y1="${y}" x2="2400" y2="${y}"/>`;
+  h += '</g>';
+  // major roads
+  const majors = ['M-50 900 C500 820 900 760 1980 820','M300 -50 C380 400 420 700 520 1130','M1250 -50 C1180 300 1300 700 1400 1130','M-50 140 C700 200 1300 120 1980 220','M600 1130 L1980 300'];
+  majors.forEach(d => h += `<path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="26"/><path d="${d}" fill="none" stroke="#F7D98B" stroke-width="16"/>`);
+  // district labels
+  [['OLD CITY',560,600],['NIMMAN',150,250],['RIVERSIDE',1350,560],['NIGHT BAZAAR',980,700],['SANTITHAM',1480,120],['CHANG KHLAN',1560,960]]
+    .forEach(([t,x,y]) => h += `<text x="${x}" y="${y}" font-family="Inter,Arial,sans-serif" font-size="22" font-weight="600" letter-spacing="4" fill="#8B8F99">${t}</text>`);
+  // pins: mostly in clusters, some scattered, all overlapping
+  const colors = ['#E8453C','#E8453C','#E8453C','#E8453C','#F29D38','#3B8D5A','#3F7EE8','#9A5BD8','#E8453C'];
+  const centers = Array.from({length: 14}, () => [160 + rnd() * 1600, 120 + rnd() * 840]);
+  const pins = [];
+  for (let k = 0; k < 1000; k++) {
+    let x, y;
+    if (rnd() < 0.72) { const c = centers[Math.floor(rnd() * centers.length)]; x = c[0] + gauss() * 260; y = c[1] + gauss() * 200; }
+    else { x = rnd() * 1920; y = rnd() * 1080; }
+    pins.push([x, y]);
+  }
+  pins.sort((a, b) => a[1] - b[1]); // lower pins paint on top, like a real map
+  pins.forEach(([x, y], k) => {
+    const s = 0.8 + rnd() * 0.5, w = 26 * s, ht = 35 * s;
+    const delay = Math.round(Math.pow(rnd(), 0.8) * 2200);
+    h += `<use class="mp" href="#mpin" x="${(x - w/2).toFixed(1)}" y="${(y - ht).toFixed(1)}" width="${w.toFixed(1)}" height="${ht.toFixed(1)}" fill="${colors[Math.floor(rnd() * colors.length)]}" style="animation-delay:${delay}ms"/>`;
+  });
+  svg.innerHTML = h;
+})();
+
+let counter = null;
+function countPins(slide){
+  const el = slide.querySelector('#pincount'); if (!el) return;
+  cancelAnimationFrame(counter);
+  const start = performance.now(), dur = 2300;
+  const tick = t => {
+    const p = Math.min(1, (t - start) / dur), e = 1 - Math.pow(1 - p, 2);
+    el.textContent = Math.round(e * 1000).toLocaleString('en-US');
+    if (p < 1) counter = requestAnimationFrame(tick);
+  };
+  el.textContent = '0'; counter = requestAnimationFrame(tick);
+}
+
+// scale the 1920×1080 stage to the window
+const stage = document.getElementById('stage');
+function fit(){ const s = Math.min(innerWidth/1920, innerHeight/1080); stage.style.transform = `scale(${s}) translate(-50%,-50%)`; }
+addEventListener('resize', fit); fit();
+
+const slides = [...document.querySelectorAll('.slide')];
+const notes = document.getElementById('notes');
+let i = 0, typer = null;
+
+function typeQuery(slide){
+  const el = slide.querySelector('[data-type]'); if (!el) return;
+  clearInterval(typer);
+  const text = el.dataset.type; let n = 0;
+  el.innerHTML = '<span class="caret"></span>';
+  setTimeout(() => {
+    typer = setInterval(() => {
+      n++; el.innerHTML = text.slice(0, n) + '<span class="caret"></span>';
+      if (n >= text.length) clearInterval(typer);
+    }, 38);
+  }, 900);
+}
+
+function show(n, fragsVisible = false){
+  i = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, k) => s.classList.toggle('active', k === i));
+  const s = slides[i];
+  s.querySelectorAll('.fragment').forEach(f => f.classList.toggle('visible', fragsVisible));
+  typeQuery(s);
+  countPins(s);
+  notes.querySelector('span').textContent = s.querySelector('aside')?.textContent || '';
+  document.getElementById('progress').style.width = ((i + 1) / slides.length * 100) + '%';
+  history.replaceState(null, '', '#' + (i + 1));
+}
+
+function next(){
+  const hidden = slides[i].querySelector('.fragment:not(.visible)');
+  if (hidden) hidden.classList.add('visible'); else show(i + 1);
+}
+function prev(){
+  const shown = [...slides[i].querySelectorAll('.fragment.visible')].pop();
+  if (shown) shown.classList.remove('visible'); else if (i > 0) show(i - 1, true);
+}
+
+addEventListener('keydown', e => {
+  if (['ArrowRight','ArrowDown',' ','PageDown','Enter'].includes(e.key)) { e.preventDefault(); next(); }
+  else if (['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+  else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+  else if (e.key === 'n' || e.key === 'N') notes.classList.toggle('on');
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(slides.length - 1);
+});
+addEventListener('click', e => { if (!notes.contains(e.target)) (e.clientX < innerWidth / 4 ? prev : next)(); });
+setTimeout(() => document.getElementById('hint').style.opacity = 0, 4000);
+
+show((parseInt(location.hash.slice(1)) || 1) - 1);
+</script>
+</body>
+</html>
